@@ -1,5 +1,5 @@
+import "./src/config/jwt.js";
 import express from "express";
-import dotenv from "dotenv";
 import cors from "cors";
 
 import authRouter from "./src/routes/auth.js";
@@ -14,9 +14,6 @@ import changePasswordRouter from "./src/routes/change-password.js";
 
 import contactRouter from "./src/routes/contact.js";
 import aiRouter from "./src/routes/ai.js";
-
-
-dotenv.config();
 
 const app = express();
 

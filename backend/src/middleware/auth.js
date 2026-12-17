@@ -1,6 +1,7 @@
 // backend/src/middleware/auth.js
 
 import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../config/jwt.js';
 
 // Middleware om routes te beschermen die enkel toegankelijk zijn na login
 export default function auth(req, res, next) {
@@ -18,7 +19,7 @@ export default function auth(req, res, next) {
     try {
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'fallback_secret_change_me'
+            JWT_SECRET
         ); 
         // Token decoderen en controleren met JWT_SECRET
         // Als token ongeldig/verlopen is, gaat hij naar catch
@@ -54,7 +55,7 @@ export function optionalAuth(req, res, next) {
     try {
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'fallback_secret_change_me'
+            JWT_SECRET
         ); 
         // Als token geldig is, zetten we user-informatie op de request
 

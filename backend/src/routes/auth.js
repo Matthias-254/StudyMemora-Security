@@ -1,6 +1,7 @@
 import express from 'express';          // Express = webserver + router voor HTTP endpoints
 import bcrypt from 'bcrypt';            // Bcrypt = veilig wachtwoorden hashen voor opslag
 import jwt from 'jsonwebtoken';         // JWT = token genereren om sessies te beheren zonder cookies
+import { JWT_SECRET } from '../config/jwt.js';
 import db from '../config/db.js';       // Database connectie (MariaDB via pool)
 
 const router = express.Router();        // Router object om API endpoints te groeperen
@@ -19,7 +20,7 @@ export const authenticateJWT = (req, res, next) => {
     const token = authHeader.split(" ")[1];
     // "Bearer token" → we nemen enkel de tweede waarde
 
-    jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_change_me', (err, decoded) => {
+    jwt.verify(token, JWT_SECRET, (err, decoded) => {
         // Controleert geldigheid + decodeert payload
 
         if (err) return res.status(403).json({ error: "Invalid token" });
@@ -105,7 +106,7 @@ router.post('/register', async (req, res) => {
         // Token genereren zodat gebruiker automatisch ingelogd is na registratie
         const token = jwt.sign(
             { userId: result.insertId, email: email.trim(), role: 'student' },
-            process.env.JWT_SECRET || 'fallback_secret_change_me',
+            JWT_SECRET,
             { expiresIn: process.env.JWT_EXPIRES_IN || '7d' } // Token 7 dagen geldig
         );
 
@@ -174,7 +175,7 @@ router.post('/login', async (req, res) => {
                 email: user.email,
                 role: user.role,
             },
-            process.env.JWT_SECRET || 'fallback_secret_change_me',
+            JWT_SECRET,
             { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
         );
 

@@ -332,7 +332,7 @@ De backend ondersteunt automatische flashcard generatie via **Ollama** (lokale A
    ```env
    JWT_SECRET=een_lange_random_string_van_minstens_32_tekens
    ```
-   ⚠️ Als je dit niet doet, wordt een fallback gebruikt die onveilig is!
+   De backend start niet als `JWT_SECRET` ontbreekt, leeg is of alleen uit spaties of andere witruimte bestaat.
 
 2. **Database credentials aanpassen:**
    Gebruik sterke wachtwoorden, niet de development defaults.
