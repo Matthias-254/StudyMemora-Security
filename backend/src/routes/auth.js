@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';            // Bcrypt = veilig wachtwoorden hashen v
 import jwt from 'jsonwebtoken';         // JWT = token genereren om sessies te beheren zonder cookies
 import { JWT_SECRET, JWT_EXPIRES_IN_SECONDS } from '../config/jwt.js';
 import db from '../config/db.js';       // Database connectie (MariaDB via pool)
+import { loginRateLimit } from '../middleware/loginRateLimit.js';
 
 const router = express.Router();        // Router object om API endpoints te groeperen
 
@@ -132,7 +133,7 @@ router.post('/register', async (req, res) => {
 // ===========================================
 // POST /api/auth/login   (inloggen)
 // ===========================================
-router.post('/login', async (req, res) => {
+router.post('/login', loginRateLimit, async (req, res) => {
     try {
         const { email, password } = req.body;
 

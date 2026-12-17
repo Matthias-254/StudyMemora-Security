@@ -17,6 +17,8 @@ import aiRouter from "./src/routes/ai.js";
 
 const app = express();
 
+// Zonder vertrouwde reverse proxy komt het client-IP rechtstreeks van de verbinding.
+app.set("trust proxy", false);
 app.use(cors());
 app.use(express.json());
 

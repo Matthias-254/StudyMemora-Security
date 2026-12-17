@@ -249,7 +249,7 @@ De backend ondersteunt automatische flashcard generatie via **Ollama** (lokale A
 | Method | Endpoint | Beschrijving |
 |--------|----------|--------------|
 | POST | `/register` | Nieuw account aanmaken |
-| POST | `/login` | Inloggen (retourneert JWT) |
+| POST | `/login` | Inloggen (retourneert JWT). Na vijf mislukte pogingen per IP volgt HTTP 429. |
 
 ### Flashcard Sets (`/api/flashcard-sets`)
 | Method | Endpoint | Beschrijving |
@@ -398,3 +398,38 @@ pm.environment.set('auth02_token', token);
 | `/flashcard-sets/1` (optionele authenticatie, private testset) | 200 | 403 |
 
 Verwijder na afloop `auth02_token` uit het lokale environment. Houd wachtwoorden, volledige JWT's en autorisatieheaders buiten screenshots.
+
+## AUTH-03 – Login rate limiting
+
+De middleware in `src/middleware/loginRateLimit.js` gebruikt `express-rate-limit` vóór de handler van `POST /api/auth/login`. Een geweigerd verzoek bereikt de database en de wachtwoordcontrole niet. Registratie en andere routes houden hun bestaande gedrag.
+
+- Per IP-adres begint bij het eerste loginverzoek een vast venster van 15 minuten (900 seconden). Na vijf mislukte pogingen wordt elke volgende login binnen dat venster geweigerd, ook met het juiste wachtwoord.
+- De loginhandler telt onvolledige invoer (400), ongeldige gegevens (401) en geblokkeerde accounts (403) mee. Een succesvolle login (200) of serverfout (500) verbruikt geen poging. Een geslaagde login wist eerdere fouten niet.
+- De middleware reserveert bij binnenkomst een poging en corrigeert de teller na de respons. Daardoor kan de `RateLimit`-header van een succesvolle login de tijdelijke reservering tonen. Ook gelijktijdige aanvragen tellen voorlopig mee.
+- HTTP 429 bevat `{"error":"Te veel mislukte inlogpogingen. Probeer het later opnieuw."}` en `Retry-After` in seconden. Nieuwe 429-antwoorden verlengen het venster niet. Er verandert niets aan `users.is_blocked`.
+
+Express gebruikt het verbindingsadres met `trust proxy` op `false`. Een client kan de teller niet kiezen via `X-Forwarded-For` of `Forwarded`. IPv4 en de overeenkomstige IPv4-mapped IPv6-notatie delen een teller. Andere IPv6-adressen worden afzonderlijk geteld. Configureer bij latere inzet achter een reverse proxy uitsluitend de bekende, vertrouwde proxies die de doorgestuurde headers zelf beheren.
+
+De tellers staan in het geheugen van één Node.js-proces. Bij een herstart gaan ze verloren en meerdere instanties delen ze niet. Gebruik bij schaalvergroting een gedeelde opslag. Gebruikers achter hetzelfde publieke IP kunnen elkaar tijdelijk hinderen. Aanvragen vanaf verschillende IP-adressen vallen onder afzonderlijke limieten.
+
+### Testen zonder bestaande databasegegevens te wijzigen
+
+Voer vanuit `backend` in PowerShell de volledige suite uit. De AUTH-03-tests gebruiken de bestaande testserver met een gesimuleerde database en verzetten de klok in het testproces. De productielimiet blijft vijf pogingen per 900 seconden. Er is geen extra instelling in `.env` nodig.
+
+```powershell
+node --test --test-reporter=tap test/auth-01.test.js test/auth-02.test.js test/auth-03.test.js
+```
+
+Start voor Postman de geïsoleerde server in een apart proces. De bestaande fixture vermeldt AUTH-02 in de console en laadt ook de huidige loginmiddleware.
+
+```powershell
+node --input-type=module -e "import { startAuthTestServer } from './test/fixtures/auth-02-server.js'; await startAuthTestServer(undefined, 3103)"
+```
+
+Gebruik alleen deze testserver op `http://127.0.0.1:3103/api/auth`. Kies in Postman **No Auth** en **Body → raw → JSON**.
+
+1. Verstuur `POST /register` met `{"firstName":"Test","lastName":"Student","username":"auth03","email":"student@example.test","password":"Demo-03!"}`. Verwacht 201.
+2. Verstuur `POST /login` met `{"email":"student@example.test","password":"Demo-03!"}`. Verwacht 200. Houd de JWT buiten screenshots.
+3. Vervang alleen het testwachtwoord door `onjuist`. Verstuur vijf keer binnen hetzelfde venster. Elke poging geeft 401, bij de vijfde staat `remaining=0` in `RateLimit`.
+4. Verstuur nogmaals. Controleer 429, de foutmelding en **Headers → Retry-After**. Het juiste testwachtwoord geeft binnen hetzelfde venster ook 429.
+5. Laat de server draaien en wacht het laatst gemelde aantal seconden plus één seconde. Herhaal de correcte login en controleer 200. Stop de testserver met Ctrl+C. Een herstart wist de tijdelijke student en de teller en vormt dus geen bewijs van automatisch herstel.
