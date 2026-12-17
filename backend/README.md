@@ -156,7 +156,7 @@ DB_NAME=studymemora
 
 # JWT (voor authenticatie)
 JWT_SECRET=your_jwt_secret_here
-JWT_EXPIRES_IN=7d
+JWT_EXPIRES_IN=1h
 ```
 
 **Let op:** Gebruik `127.0.0.1` in plaats van `localhost` voor een stabiele TCP connectie.
@@ -355,10 +355,46 @@ De backend ondersteunt automatische flashcard generatie via **Ollama** (lokale A
 
 ## 🔐 JWT Token Informatie
 
-- **Geldigheid:** 7 dagen (standaard)
-- **Configuratie:** `JWT_EXPIRES_IN` in `.env`
+- Registratie en login gebruiken dezelfde geldigheidsduur. Zonder `JWT_EXPIRES_IN` is dat 3600 seconden (1 uur).
+- Gebruik een positief geheel getal zonder voorloopnul met `s`, `m` of `h`, bijvoorbeeld `30s`, `15m` of `1h`. Ook `60m` en `3600s` zijn geldig.
+- De backend stopt bij een expliciet lege waarde, een ongeldig formaat of een duur boven één uur. Een getal zonder eenheid, zoals `60`, wordt geweigerd.
 - **Algoritme:** HS256
 
-Als gebruikers na een uur uitgelogd worden, check:
-1. Is `JWT_EXPIRES_IN` correct ingesteld?
-2. Is `JWT_SECRET` stabiel (verandert niet bij restart)?
+Vervang in een bestaande `backend/.env` alleen de regel `JWT_EXPIRES_IN=7d` door `JWT_EXPIRES_IN=1h` en herstart de backend. Laat `JWT_SECRET` ongewijzigd. Een procesvariabele heeft voorrang op het bestand.
+
+De nieuwe duur geldt voor nieuw uitgegeven tokens. Eerder uitgegeven tokens behouden hun oorspronkelijke `exp`. Na expiratie moet de gebruiker opnieuw inloggen. De frontend verwijdert een verlopen token niet automatisch op het vervaltijdstip.
+
+### AUTH-02 testen zonder MariaDB
+
+Voer vanuit `backend` de regressietests uit met `node --test test/auth-01.test.js test/auth-02.test.js`. De tests gebruiken tijdelijke sleutels en simuleren de database. De klok wordt voor de expiratiecontrole verzet naar één seconde vóór en precies op `exp`.
+
+Voor Postman start je in PowerShell een afzonderlijke testserver op loopback met de standaardduur:
+
+```powershell
+node --input-type=module -e "import { startAuthTestServer } from './test/fixtures/auth-02-server.js'; await startAuthTestServer(undefined, 3102)"
+```
+
+De testserver gebruikt de echte routers met één tijdelijke student en een private testset. De lokale `.env` wordt overgeslagen. Gebruik alleen fictieve gegevens. Stop met Ctrl+C en vervang `undefined` door `'60s'` voor de korte test. Bij elke start vervallen de testgegevens en verandert de testsleutel. Registreer de student daarom opnieuw.
+
+1. Maak een lokaal Postman-environment actief. Gebruik als basis-URL `http://127.0.0.1:3102/api`.
+2. Verstuur `POST /auth/register` met JSON-velden `firstName`, `lastName`, `username`, `email` en `password`. Verwacht 201. Verstuur daarna `POST /auth/login` met dezelfde `email` en `password`. Verwacht 200.
+3. Gebruik bij beide requests onder **Scripts → Post-response** het onderstaande script. Stel `expected` voor de tweede testronde in op `60`.
+
+```javascript
+const expected = 3600;
+const { token } = pm.response.json();
+const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+const { exp, iat } = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
+pm.test(`Geldigheidsduur: ${exp - iat} seconden`, () => pm.expect(exp - iat).to.equal(expected));
+pm.environment.set('auth02_token', token);
+```
+
+4. Kies **Authorization → Bearer Token** met `{{auth02_token}}` bij de drie GET-requests hieronder. Stuur ze direct na login en opnieuw na 65 seconden in de korte testronde. Gebruik hetzelfde token en laat de server draaien. Het uitlezen van `exp - iat` controleert de duur. De GET-requests controleren of de backend de vervaltijd afdwingt.
+
+| GET-pad | Geldig | Verlopen |
+|---|---:|---:|
+| `/flashcard-sets/my` | 200 | 401 |
+| `/users/me` | 200 | 403 |
+| `/flashcard-sets/1` (optionele authenticatie, private testset) | 200 | 403 |
+
+Verwijder na afloop `auth02_token` uit het lokale environment. Houd wachtwoorden, volledige JWT's en autorisatieheaders buiten screenshots.

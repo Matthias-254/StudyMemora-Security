@@ -74,7 +74,7 @@ test('Registratie, login en alle JWT-controles gebruiken dezelfde geconfigureerd
         assert.equal(response.status, status);
         const { token } = await response.json();
         const claims = jwt.verify(token, secret);
-        assert.equal(claims.exp - claims.iat, 7 * 24 * 60 * 60);
+        assert.equal(claims.exp - claims.iat, 3600);
         assert.equal(claims.role, 'student');
         for (const route of ['/required', '/optional', '/authenticated']) {
             const result = await fetch(base + route, { headers: { Authorization: `Bearer ${token}` } });
