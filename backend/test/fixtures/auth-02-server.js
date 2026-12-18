@@ -4,10 +4,12 @@ import { mock } from 'node:test';
 import dotenv from 'dotenv';
 import express from 'express';
 import mysql from 'mysql2/promise';
+import { testDatabaseEnv } from './database-env.js';
 
 // Alleen voor een apart testproces. Gebruik de echte routes met één tijdelijke student.
 export async function startAuthTestServer(duration, port = 0) {
     mock.method(dotenv, 'config', () => ({}));
+    Object.assign(process.env, testDatabaseEnv());
     process.env.JWT_SECRET = randomBytes(32).toString('hex');
     if (duration === undefined) delete process.env.JWT_EXPIRES_IN;
     else process.env.JWT_EXPIRES_IN = duration;

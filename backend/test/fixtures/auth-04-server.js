@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import dotenv from 'dotenv';
 import express from 'express';
 import mysql from 'mysql2/promise';
+import { testDatabaseEnv } from './database-env.js';
 
 // Alleen in een apart testproces. Gebruik de echte app en routes, zonder .env of MariaDB.
 export async function startAuth04Server({ password, port = 0, duration = '1h' }) {
@@ -44,6 +45,7 @@ export async function startAuth04Server({ password, port = 0, duration = '1h' })
         },
     };
 
+    Object.assign(process.env, testDatabaseEnv());
     process.env.JWT_SECRET = randomBytes(32).toString('hex');
     process.env.JWT_EXPIRES_IN = duration;
     const config = mock.method(dotenv, 'config', () => ({}));

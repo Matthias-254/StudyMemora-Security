@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import mysql from 'mysql2/promise';
+import { testDatabaseEnv } from './fixtures/database-env.js';
 
 // Elk proces laadt de configuratie opnieuw, zonder de echte .env te gebruiken.
 for (const [naam, waarde] of [['ontbreekt', undefined], ['leeg is', ''], ['alleen witruimte bevat', ' \t ']]) {
@@ -34,6 +35,7 @@ test('Registratie, login en alle JWT-controles gebruiken dezelfde geconfigureerd
     const password = randomBytes(16).toString('hex');
     const email = 'student@example.test';
     t.mock.method(dotenv, 'config', () => ({}));
+    Object.assign(process.env, testDatabaseEnv());
     process.env.JWT_SECRET = secret;
     delete process.env.JWT_EXPIRES_IN;
 

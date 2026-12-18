@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import dotenv from 'dotenv';
 import express from 'express';
 import mysql from 'mysql2/promise';
+import { testDatabaseEnv } from './database-env.js';
 
 // Alleen in een apart testproces. Dit fictieve account bestond al vóór AUTH-05.
 export async function startAuth05Server(legacyPassword, port = 0) {
@@ -41,6 +42,7 @@ export async function startAuth05Server(legacyPassword, port = 0) {
         },
     };
 
+    Object.assign(process.env, testDatabaseEnv());
     process.env.JWT_SECRET = randomBytes(32).toString('hex');
     delete process.env.JWT_EXPIRES_IN;
     const config = mock.method(dotenv, 'config', () => ({}));

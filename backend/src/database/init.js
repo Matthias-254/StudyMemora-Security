@@ -5,23 +5,11 @@
 
 import fs from "fs";
 import path from "path";
-import mysql from "mysql2/promise";
-import dotenv from "dotenv";
+import { connectForScripts } from "./connection.js";
 import { fileURLToPath } from "url";
-
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const dbConfig = {
-  host: process.env.DB_HOST || "127.0.0.1",
-  port: process.env.DB_PORT || 3306,
-  user: process.env.DB_USER || "root",
-  password: process.env.DB_PASS || "",
-  multipleStatements: true,
-};
-
 
 async function runMigration(connection, filePath) {
   const sql = fs.readFileSync(filePath, "utf8");
@@ -36,7 +24,7 @@ async function initDatabase() {
 
   try {
     console.log("Connecting to MariaDB...");
-    connection = await mysql.createConnection(dbConfig);
+    connection = await connectForScripts();
     console.log("✓ Connected to MariaDB\n");
 
     const migrationsDir = path.join(__dirname, "migrations");
@@ -52,9 +40,8 @@ async function initDatabase() {
     }
 
     console.log("\n✓ Database initialization complete!");
-    console.log(`Database: ${process.env.DB_NAME || "studymemora"}`);
-  } catch (error) {
-    console.error("✗ Database initialization failed:", error.message);
+  } catch {
+    console.error("Database-initialisatie mislukt. Controleer DB_HOST, DB_PORT, DB_USER, DB_PASS en DB_NAME.");
     process.exit(1);
   } finally {
     if (connection) await connection.end();

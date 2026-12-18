@@ -1,13 +1,15 @@
-import dotenv from 'dotenv';
-import { fileURLToPath } from 'node:url';
-
 // Laad backend/.env vóór de JWT-controle, ongeacht de werkmap.
-dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
+import './env.js';
 
 export const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!JWT_SECRET?.trim()) {
     throw new Error('JWT_SECRET ontbreekt of is leeg. De backend kan niet starten.');
+}
+
+// HS256 vereist minstens 256 bits sleutelmateriaal. Lengte bewijst geen willekeur.
+if (Buffer.byteLength(JWT_SECRET, 'utf8') < 32) {
+    throw new Error('Ongeldige configuratie: JWT_SECRET');
 }
 
 export const MAX_JWT_SECONDS = 3600;

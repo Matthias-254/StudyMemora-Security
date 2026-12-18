@@ -8,22 +8,20 @@
 
 ---
 
-## 🚀 Quick Start
+## Bestaande installatie starten
 
-```bash
-cd backend
-npm install
-cp .env.example .env
-npm run db:init
-npm run db:seed
-npm run dev
+Behoud de bestaande `backend/.env`, `.env.mariadb` en het databasevolume. Start de bestaande MariaDB-service of container. Voer vervolgens vanuit de hoofdmap uit in PowerShell.
+
+```powershell
+Set-Location backend
+npm.cmd start
 ```
 
----
+## Nieuwe lokale installatie
 
-## 📋 Stap-voor-stap Installatie
+### Stap 1 – Kies een MariaDB-installatie
 
-### Stap 1: MariaDB Installeren
+Gebruik één lokale MariaDB-service of de Docker-instructies bij stap 2. Sla de installatie van een lokale service over als je Docker gebruikt.
 
 #### macOS
 ```bash
@@ -47,54 +45,38 @@ brew services list
 
 ---
 
-### Stap 2: Database Gebruiker Aanmaken
+### Stap 2 – Omgevingsbestanden voor een nieuwe installatie
 
-#### macOS
-Open Terminal en voer dit uit:
-```bash
-mariadb -u $(whoami) -e "CREATE USER IF NOT EXISTS 'studymemora'@'localhost' IDENTIFIED BY 'studymemora123'; GRANT ALL PRIVILEGES ON *.* TO 'studymemora'@'localhost'; FLUSH PRIVILEGES;"
+Voer dit in PowerShell uit vanuit de **hoofdmap**. De controles voorkomen het overschrijven van bestaande bestanden. Het MariaDB-bestand is alleen nodig voor Docker.
+
+```powershell
+if (!(Test-Path -LiteralPath 'backend/.env')) { Copy-Item -LiteralPath 'backend/.env.example' -Destination 'backend/.env' }
+if (!(Test-Path -LiteralPath '.env.mariadb')) { Copy-Item -LiteralPath '.env.mariadb.example' -Destination '.env.mariadb' }
 ```
 
-#### Windows
-1. Open **Command Prompt** (als Administrator)
-2. Verbind met MariaDB:
-```bash
-mysql -u root -p
-```
-3. Voer je root wachtwoord in (dat je bij installatie hebt gekozen)
-4. Voer deze SQL commando's uit:
-```sql
-CREATE USER IF NOT EXISTS 'studymemora'@'localhost' IDENTIFIED BY 'studymemora123';
-GRANT ALL PRIVILEGES ON *.* TO 'studymemora'@'localhost';
-FLUSH PRIVILEGES;
-EXIT;
-```
+Vul de kopieën lokaal in met een wachtwoordbeheerder. Bewaar ze als UTF-8. Zet in de Docker-configuratie geen aanhalingstekens rond de waarden. Willekeurige hexwaarden vermijden verschillen in de verwerking van speciale tekens tussen Docker en dotenv.
 
----
+| Docker in de hoofdmap | Backend in `backend/.env` |
+|---|---|
+| `MARIADB_DATABASE` | `DB_NAME` met dezelfde naam. De meegeleverde SQL gebruikt `studymemora`. |
+| `MARIADB_USER` | `DB_USER` met dezelfde niet-administratieve gebruiker |
+| `MARIADB_PASSWORD` | `DB_PASS` met hetzelfde unieke applicatiewachtwoord |
+| `MARIADB_ROOT_PASSWORD` | Alleen in Docker. Gebruik een onafhankelijk beheerderswachtwoord. |
+| Geen | Genereer apart `JWT_SECRET` volgens SEC-02 hieronder. |
 
-### Stap 3: Backend Instellen
+**Docker als alternatief voor een lokale MariaDB-service** — Start alleen voor een nieuwe installatie met een nieuw volume en een vrije poort 3306 vanuit de hoofdmap. Gebruik dit niet als er al een database draait.
 
-```bash
-# 1. Ga naar de backend folder
-cd backend
-
-# 2. Installeer dependencies
-npm install
-
-# 3. Maak .env bestand aan (kopie van example)
-cp .env.example .env
-
-# 4. Maak de database tabellen aan
-npm run db:init
-
-# 5. Laad dummy data (test gebruikers & flashcards)
-npm run db:seed
-
-# 6. Start de backend server
-npm run dev
+```powershell
+docker run --name studymemora-local --env-file .env.mariadb --publish 127.0.0.1:3306:3306 --volume studymemora-local-data:/var/lib/mysql --detach mariadb:11.4
 ```
 
-✅ De backend draait nu op `http://localhost:3000`
+Wacht tot de database gereed is. De [officiële MariaDB-image](https://mariadb.com/docs/server/server-management/automated-mariadb-deployment-and-administration/docker-and-mariadb/mariadb-server-docker-official-image-environment-variables) gebruikt deze instellingen bij de eerste initialisatie. Een wijziging van het bestand wijzigt geen wachtwoord in een bestaande database. Behoud bestaande volumes.
+
+**Lokale MariaDB-service** — Laat de beheerder een apart applicatieaccount aanmaken voor de lokale verbinding, met rechten beperkt tot de applicatiedatabase. Gebruik voor schema-installatie alleen de benodigde aanvullende rechten. Vul de backendconfiguratie in met de overeengekomen waarden.
+
+### Stap 3 – Backend instellen
+
+Voer vanuit de hoofdmap `Set-Location backend` uit en installeer vanuit de backendmap de dependencies met `npm.cmd ci`. Gebruik `npm.cmd run db:init` alleen voor een nieuwe lege installatie. De opdracht maakt tabellen aan. Start vervolgens met `npm.cmd start`. De standaard-URL is `http://localhost:3000`.
 
 ---
 
@@ -119,15 +101,7 @@ brew install --cask dbeaver-community
 1. Open **DBeaver**
 2. Klik op het **stekker icoon** (linksboven) of ga naar `Database` → `New Database Connection`
 3. Zoek en selecteer **MariaDB** → klik **Next**
-4. Vul de volgende gegevens in:
-
-| Veld | Waarde |
-|------|--------|
-| Host | `127.0.0.1` |
-| Port | `3306` |
-| Database | `studymemora` |
-| Username | `studymemora` |
-| Password | `studymemora123` |
+4. Gebruik de host, poort, databasenaam en applicatiegebruiker uit de backendconfiguratie. Voer het wachtwoord alleen in het beveiligde wachtwoordveld van DBeaver in.
 
 5. Klik op **Test Connection**
    - Als DBeaver vraagt om drivers te downloaden → klik **Download**
@@ -138,28 +112,37 @@ Nu zie je links in de navigator de database `studymemora` met alle tabellen!
 
 ---
 
-## 📁 Environment Variables (.env)
+## SEC-02 – Veilige configuratie
 
-Het `.env` bestand bevat de configuratie. Kopieer `.env.example` en pas aan indien nodig:
+De module `src/config/env.js` laadt uitsluitend `backend/.env` via een pad ten opzichte van de module. Bestaande procesvariabelen hebben voorrang, ook als ze leeg zijn. De backend leest het Docker-bestand niet. De databasepool en de losse databaseverbindingen gebruiken `src/config/database.js`.
 
-```env
-# Server
-PORT=3000
-NODE_ENV=development
+| Variabele | Betekenis en validatie |
+|---|---|
+| `DB_USER` | Verplichte applicatiegebruiker. Geen rootaccount of witruimte aan de randen. |
+| `DB_PASS` | Verplicht geheim. Geen leeg wachtwoord, uitsluitend witruimte, regeleinde of NUL-teken. Geldige spaties blijven behouden. |
+| `DB_NAME` | Verplicht. 1–64 letters uit het Latijnse basisalfabet, cijfers, underscores of koppeltekens. De bestaande SQL-bestanden kiezen `studymemora`. De beheerscripts weigeren daarom een ander doel vóór het verbinden. |
+| `DB_HOST` | Geldig IP-adres of hostnaam. Standaard `127.0.0.1`. |
+| `DB_PORT` en `PORT` | Decimale gehele getallen 1–65535 zonder voorloopnul. Standaard respectievelijk 3306 en 3000. Bij een andere HTTP-poort moeten de lokale frontend-URL's ook kloppen. |
+| `JWT_SECRET` | Verplicht voor de backend. Minimaal 32 UTF-8-bytes. Gebruik een willekeurige waarde uit een veilige generator, bijvoorbeeld 32 willekeurige bytes als 64 hextekens. Lengte alleen bewijst geen willekeur. De databasescripts hebben geen JWT-sleutel nodig. |
+| `JWT_EXPIRES_IN` | Standaard één uur. Een kortere duur is mogelijk volgens AUTH-02. |
+| `NODE_ENV` | Optionele omgevingsnaam voor Node en Express. Gebruik lokaal bijvoorbeeld `development`. |
 
-# Database (MariaDB)
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=studymemora
-DB_PASS=studymemora123
-DB_NAME=studymemora
+Laat optionele instellingen weg om hun standaard te gebruiken. De backend weigert expliciet lege poorten, een lege host en een lege JWT-duur. Configuratiefouten noemen de variabele zonder de ingevoerde waarde. Deze lokale validatie controleert geen databasebereikbaarheid of inlogrechten.
 
-# JWT (voor authenticatie)
-JWT_SECRET=your_jwt_secret_here
-JWT_EXPIRES_IN=1h
+`MARIADB_ROOT_PASSWORD` is uitsluitend voor beheer. Gebruik voor `MARIADB_PASSWORD` een ander wachtwoord. Beide wachtwoorden en `JWT_SECRET` zijn geheim. Host, poorten, database- en accountnaam zijn verbindingsinstellingen. De lokale Ollama-URL en de frontend-API-URL zijn geen geheime sleutels. Plaats geen backendgeheimen in `frontend/`, gedeelde modules of [VITE-variabelen](https://vite.dev/guide/env-and-mode).
+
+Git negeert de echte omgevingsbestanden. Alleen `backend/.env.example` en `.env.mariadb.example` zijn expliciet toegelaten. Vul deze voorbeelden nooit in. Geef uitsluitend het eigen account leesrechten op de lokale configuratie en houd haar buiten logs en screenshots.
+
+### SEC-02 controleren vanuit de hoofdmap
+
+De eerste opdracht vergelijkt de vorige Git-versie met geïsoleerde opstartproeven en controleert de ignore-regels. Ze toont geen echte instellingen. De tweede opdracht voert alle suites uit.
+
+```powershell
+node backend/scripts/sec-02-check.js
+node --test --test-reporter=tap backend/test/auth-01.test.js backend/test/auth-02.test.js backend/test/auth-03.test.js backend/test/auth-04.test.js backend/test/auth-05.test.js backend/test/auth-06.test.js backend/test/sec-02.test.js
 ```
 
-**Let op:** Gebruik `127.0.0.1` in plaats van `localhost` voor een stabiele TCP connectie.
+Neem voor het verslag de uitvoer van de eerste opdracht, de validatie in `backend/src/config/database.js` en het testtotaal op.
 
 ---
 
@@ -168,7 +151,7 @@ JWT_EXPIRES_IN=1h
 | Script | Beschrijving |
 |--------|--------------|
 | `npm run dev` | Start backend in development mode (auto-reload) |
-| `npm start` | Start backend in production mode |
+| `npm start` | Start de backend met de ingestelde omgeving |
 | `npm run db:init` | Maak database en tabellen aan |
 | `npm run db:seed` | Laad dummy data (test users & flashcards) |
 | `npm run db:reset` | Reset database (init + seed) |
@@ -194,7 +177,7 @@ JWT_EXPIRES_IN=1h
 
 ### "Access denied for user"
 → De database gebruiker bestaat niet of heeft verkeerde rechten.
-→ Voer Stap 2 opnieuw uit.
+Controleer het applicatieaccount en de lokaal ingestelde verbindingsgegevens. De backend gebruikt geen rootaccount.
 
 ### "Connection refused" of "Can't connect"
 → MariaDB draait niet. Start het:
@@ -202,36 +185,18 @@ JWT_EXPIRES_IN=1h
 - **Windows:** Open Services app → zoek "MariaDB" → Start
 
 ### "Unknown database 'studymemora'"
-→ Voer `npm run db:init` uit om de database aan te maken.
+Controleer `DB_NAME` en de geselecteerde database. Initialiseer alleen een nieuwe, lege installatie volgens stap 3.
 
 ### DBeaver vraagt om drivers
 → Klik gewoon op **Download** - DBeaver downloadt automatisch de juiste MariaDB drivers.
 
 ---
 
-## 👤 Test Accounts
+## Testgegevens en reset
 
-Na het runnen van `npm run db:seed` of `npm run db:reset` zijn deze accounts beschikbaar:
+Gebruik de fictieve accounts uit `src/database/seeds/` alleen in een wegwerpomgeving. De voorbeeldaccounts en hashes zijn openbaar in de repository. Hergebruik ze nergens anders.
 
-| Email | Rol | Wachtwoord |
-|-------|-----|------------|
-| admin@studymemora.be | Admin | password123 |
-| jan@ehb.be | Student (EHB) | password123 |
-| lisa@kuleuven.be | Student (KU Leuven) | password123 |
-| mohammed@ugent.be | Student (UGent) | password123 |
-| sophie@vub.be | Student (VUB) | password123 |
-| thomas@uantwerpen.be | Student (UAntwerpen) | password123 |
-
----
-
-## 🔄 Database Resetten
-
-Als je de database volledig opnieuw wilt opzetten:
-```bash
-npm run db:reset   # Of apart:
-npm run db:init    # Tabellen aanmaken
-npm run db:seed    # Dummy data laden
-```
+**Let op** — `npm run db:reset` verwijdert de database en vult haar opnieuw. Dit is geen installatiestap. De AUTH- en SEC-regressietests vereisen geen reset, migratie of seeddata.
 
 ---
 
@@ -326,24 +291,9 @@ De backend ondersteunt automatische flashcard generatie via **Ollama** (lokale A
 
 ## 🚀 Productie Deployment
 
-### Belangrijke stappen voor productie:
-
-1. **Stel een sterke `JWT_SECRET` in:**
-   ```env
-   JWT_SECRET=een_lange_random_string_van_minstens_32_tekens
-   ```
-   De backend start niet als `JWT_SECRET` ontbreekt, leeg is of alleen uit spaties of andere witruimte bestaat.
-
-2. **Database credentials aanpassen:**
-   Gebruik sterke wachtwoorden, niet de development defaults.
-
-3. **`NODE_ENV` instellen:**
-   ```env
-   NODE_ENV=production
-   ```
-
-4. **CORS configureren:**
-   Pas `app.js` aan om alleen je frontend domein toe te staan.
+1. Lever per omgeving een onafhankelijke JWT-sleutel aan via een secretbeheerder. Gebruik minimaal 32 cryptografisch willekeurige bytes voor HS256.
+2. Geef de backend een eigen databaseaccount met rechten voor de benodigde bewerkingen. Houd beheer- en migratierechten apart.
+3. Stel `NODE_ENV` in op `production` en beperk CORS tot het eigen frontenddomein. Neem lokale omgevingsbestanden nooit op in een image of frontendbuild.
 
 ### Veelgebruikte hosting platforms:
 - **Railway** - Eenvoudig, gratis tier beschikbaar
@@ -517,7 +467,7 @@ Start daarna **in de backendmap** de geïsoleerde server. Gebruik alleen de fict
 node --input-type=module -e "import { startAuth05Server } from './test/fixtures/auth-05-server.js'; const { base } = await startAuth05Server('x'.repeat(12), 3105); console.log('AUTH-05 met gesimuleerde database op ' + base)"
 ```
 
-De server luistert alleen op `http://127.0.0.1:3105`. De melding `DB pool created` komt uit de bestaande databasemodule. De test vervangt de pool door een simulatie vóór het laden van de routes. Het proces gebruikt een tijdelijke JWT-sleutel en leest geen lokale `.env`.
+De server luistert alleen op `http://127.0.0.1:3105`. De test vervangt de pool door een simulatie vóór het laden van de routes. Het proces gebruikt een tijdelijke JWT-sleutel en leest geen lokale `.env`.
 
 1. Kies in Postman Desktop **Import** en selecteer vanuit de hoofdmap `backend/test/auth-05.postman_collection.json`.
 2. Open **StudyMemora AUTH-05** en kies **Run → Run manually**. Kies geen environment. Selecteer alle acht requests in de oorspronkelijke volgorde, één iteratie. Laat het bewaren van responses uitgeschakeld.

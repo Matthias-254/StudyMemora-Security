@@ -1,4 +1,5 @@
 import "./src/config/jwt.js";
+import { readPort } from "./src/config/env.js";
 import express from "express";
 import cors from "cors";
 
@@ -51,7 +52,7 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Er is iets misgegaan. Probeer opnieuw." });
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = readPort("PORT", 3000);
 app.listen(PORT, () => {
   console.log(`Backend running on port ${PORT}`);
 });

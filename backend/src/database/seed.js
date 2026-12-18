@@ -9,28 +9,17 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import mysql from 'mysql2/promise';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import { connectForScripts } from './connection.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const dbConfig = {
-    host: process.env.DB_HOST || 'localhost',
-    port: process.env.DB_PORT || 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASS || '',
-    multipleStatements: true
-};
 
 async function seedDatabase() {
     let connection;
 
     try {
         console.log('Connecting to MariaDB...');
-        connection = await mysql.createConnection(dbConfig);
+        connection = await connectForScripts();
         console.log('✓ Connected to MariaDB\n');
 
         // Run seed files
@@ -52,10 +41,9 @@ async function seedDatabase() {
         console.log('   Test accounts:');
         console.log('   - admin@studymemora.be (Admin)');
         console.log('   - student@studymemora.be (Student)');
-        console.log('   Wachtwoord voor alle accounts: password123');
 
-    } catch (error) {
-        console.error('✗ Database seeding failed:', error.message);
+    } catch {
+        console.error('Testgegevens laden mislukt. Controleer DB_HOST, DB_PORT, DB_USER, DB_PASS en DB_NAME.');
         process.exit(1);
     } finally {
         if (connection) {
