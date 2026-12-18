@@ -1,5 +1,7 @@
 # StudyMemora
 
+Installeer per lokale clone de [SEC-03-controle op geheimen](SEC-03.md) voordat je wijzigingen commit.
+
 StudyMemora is een **AI-ondersteunde studie-webapplicatie** die studenten helpt om **sneller, slimmer en efficiënter te studeren**.  
 De applicatie zet leerstof om in **interactieve flashcards**, laat gebruikers eigen sets maken en delen, en stimuleert leren via een **community-aanpak**.
 
