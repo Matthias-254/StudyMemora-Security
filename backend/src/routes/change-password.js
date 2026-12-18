@@ -9,6 +9,7 @@ import db from "../config/db.js";
 
 // Middleware om gebruiker te authenticeren
 import auth from "../middleware/auth.js";
+import { validateNewPassword } from "../../../shared/passwordPolicy.mjs";
 
 // Nieuwe Express router
 const router = express.Router();
@@ -20,26 +21,26 @@ router.put("/", auth, async (req, res) => {
     const userId = req.user.id;
 
     // Haalt wachtwoorden uit request body
-    const { currentPassword, newPassword, confirmPassword } = req.body;
+    const { currentPassword, newPassword, confirmPassword } = req.body ?? {};
 
     // Controleert of alle velden ingevuld zijn
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    if (typeof currentPassword !== "string" || !currentPassword ||
+        typeof confirmPassword !== "string" || !confirmPassword) {
       return res.status(400).json({
         message: "Alle velden zijn verplicht"
       });
+    }
+
+    // De nieuwe eisen gelden niet voor het huidige wachtwoord.
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      return res.status(400).json({ message: passwordError });
     }
 
     // Controleert of nieuw wachtwoord overeenkomt met bevestiging
     if (newPassword !== confirmPassword) {
       return res.status(400).json({
         message: "Nieuwe wachtwoorden komen niet overeen"
-      });
-    }
-
-    // Controleert minimale lengte van nieuw wachtwoord
-    if (newPassword.length < 8) {
-      return res.status(400).json({
-        message: "Wachtwoord moet minstens 8 tekens bevatten"
       });
     }
 

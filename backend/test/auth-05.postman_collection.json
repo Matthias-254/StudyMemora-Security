@@ -1,0 +1,292 @@
+{
+  "info": {
+    "name": "StudyMemora AUTH-05",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Start de geïsoleerde AUTH-05-server. Voer de volledige collectie op volgorde uit in één lokale run."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.variables.set('auth05_short', 'a'.repeat(14));",
+          "pm.variables.set('auth05_exact', 'a'.repeat(15));",
+          "pm.variables.set('auth05_long', 'é'.repeat(37));",
+          "pm.variables.set('auth05_next', 'een fictieve zin voor deze lokale test');",
+          "pm.variables.set('auth05_legacy', 'x'.repeat(12));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Registratie met 14 tekens",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3105/api/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Student\",\n  \"username\": \"auth05\",\n  \"email\": \"new@example.test\",\n  \"password\": \"{{auth05_short}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400 | Het wachtwoord moet minstens 15 tekens bevatten.', () => {",
+              "    pm.response.to.have.status(400);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.error).to.eql('Het wachtwoord moet minstens 15 tekens bevatten.');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Registratie met 15 tekens",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3105/api/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Student\",\n  \"username\": \"auth05\",\n  \"email\": \"new@example.test\",\n  \"password\": \"{{auth05_exact}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201 | Account succesvol aangemaakt!', () => {",
+              "    pm.response.to.have.status(201);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.message).to.eql('Account succesvol aangemaakt!');",
+              "    pm.expect(Boolean(data.token)).to.eql(true);",
+              "    pm.variables.set('auth05_jwt', data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Registratie met 37 accenten (74 bytes)",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3105/api/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"Student\",\n  \"username\": \"auth05\",\n  \"email\": \"new@example.test\",\n  \"password\": \"{{auth05_long}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400 | Het wachtwoord mag maximaal 72 UTF-8-bytes bevatten.', () => {",
+              "    pm.response.to.have.status(400);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.error).to.eql('Het wachtwoord mag maximaal 72 UTF-8-bytes bevatten.');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Wijziging met 14 tekens",
+      "request": {
+        "method": "PUT",
+        "url": "http://127.0.0.1:3105/api/change-password",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{auth05_jwt}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"{{auth05_exact}}\",\n  \"newPassword\": \"{{auth05_short}}\",\n  \"confirmPassword\": \"{{auth05_short}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400 | Het wachtwoord moet minstens 15 tekens bevatten.', () => {",
+              "    pm.response.to.have.status(400);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.message).to.eql('Het wachtwoord moet minstens 15 tekens bevatten.');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Wijziging met een wachtwoordzin",
+      "request": {
+        "method": "PUT",
+        "url": "http://127.0.0.1:3105/api/change-password",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{auth05_jwt}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"{{auth05_exact}}\",\n  \"newPassword\": \"{{auth05_next}}\",\n  \"confirmPassword\": \"{{auth05_next}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 | Wachtwoord succesvol gewijzigd', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.message).to.eql('Wachtwoord succesvol gewijzigd');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Login met het vervangen wachtwoord",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3105/api/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"new@example.test\",\n  \"password\": \"{{auth05_exact}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401 | Ongeldige inloggegevens.', () => {",
+              "    pm.response.to.have.status(401);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.error).to.eql('Ongeldige inloggegevens.');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Login met de nieuwe wachtwoordzin",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3105/api/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"new@example.test\",\n  \"password\": \"{{auth05_next}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 | new@example.test', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.user.email).to.eql('new@example.test');",
+              "    pm.expect(Boolean(data.token)).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Bestaand account met 12 tekens",
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3105/api/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"legacy@example.test\",\n  \"password\": \"{{auth05_legacy}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 | legacy@example.test', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.user.email).to.eql('legacy@example.test');",
+              "    pm.expect(Boolean(data.token)).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

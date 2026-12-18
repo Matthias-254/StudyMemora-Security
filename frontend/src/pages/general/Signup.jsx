@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { passwordHint, validateNewPassword } from "../../../../shared/passwordPolicy.mjs";
 
 import "../../styles/pages/general/Signup.css";
 
@@ -56,7 +57,8 @@ export default function Signup() {
     if (!form.lastName.trim()) newErrors.lastName = "Verplicht veld.";
     if (!form.email.trim()) newErrors.email = "Verplicht veld.";
     if (!form.username.trim()) newErrors.username = "Verplicht veld.";
-    if (!form.password.trim()) newErrors.password = "Verplicht veld.";
+    const passwordError = validateNewPassword(form.password);
+    if (passwordError) newErrors.password = passwordError;
     if (!form.confirmPassword.trim()) newErrors.confirmPassword = "Verplicht veld.";
 
     // Wachtwoorden moeten overeenkomen
@@ -111,7 +113,7 @@ export default function Signup() {
       navigate("/login", {
         state: { message: "Account aangemaakt! Je kunt nu inloggen." },
       });
-    } catch (err) {
+    } catch {
       // Server of netwerk fout
       setServerError("Kan geen verbinding maken met de server.");
       setLoading(false);
@@ -225,10 +227,12 @@ export default function Signup() {
           <input
             type="password"
             name="password"
+            aria-describedby="signup-password-hint"
             placeholder="Wachtwoord"
             value={form.password}
             onChange={handleChange}
           />
+          <small id="signup-password-hint">{passwordHint}</small>
           {errors.password && (
             <p className="error-msg">{errors.password}</p>
           )}

@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';         // JWT = token genereren om sessies te b
 import { JWT_SECRET, JWT_EXPIRES_IN_SECONDS } from '../config/jwt.js';
 import db from '../config/db.js';       // Database connectie (MariaDB via pool)
 import { loginRateLimit } from '../middleware/loginRateLimit.js';
+import { validateNewPassword } from '../../../shared/passwordPolicy.mjs';
 
 const router = express.Router();        // Router object om API endpoints te groeperen
 
@@ -16,11 +17,16 @@ export { authenticateJWT, requireAdmin } from '../middleware/auth.js';
 router.post('/register', async (req, res) => {
     try {
         // Data vanuit registratieformulier
-        const { firstName, lastName, email, username, school, opleiding, password } = req.body;
+        const { firstName, lastName, email, username, school, opleiding, password } = req.body ?? {};
 
         // Validatie — verplichte velden
-        if (!firstName || !lastName || !email || !username || !password) {
+        if (!firstName || !lastName || !email || !username) {
             return res.status(400).json({ error: 'Vul alle verplichte velden in.' });
+        }
+
+        const passwordError = validateNewPassword(password);
+        if (passwordError) {
+            return res.status(400).json({ error: passwordError });
         }
 
         // Check of email al bestaat

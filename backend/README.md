@@ -318,7 +318,7 @@ De backend ondersteunt automatische flashcard generatie via **Ollama** (lokale A
 ### Overige
 | Method | Endpoint | Beschrijving |
 |--------|----------|--------------|
-| POST | `/api/change-password` | Wachtwoord wijzigen |
+| PUT | `/api/change-password` | Eigen wachtwoord wijzigen met een geldig Bearer-token |
 | POST | `/api/contact` | Contactformulier versturen |
 | GET | `/api/reports` | Rapportage indienen (student) |
 
@@ -377,7 +377,7 @@ node --input-type=module -e "import { startAuthTestServer } from './test/fixture
 De testserver gebruikt de echte routers met één tijdelijke student en een private testset. De lokale `.env` wordt overgeslagen. Gebruik alleen fictieve gegevens. Stop met Ctrl+C en vervang `undefined` door `'60s'` voor de korte test. Bij elke start vervallen de testgegevens en verandert de testsleutel. Registreer de student daarom opnieuw.
 
 1. Maak een lokaal Postman-environment actief. Gebruik als basis-URL `http://127.0.0.1:3102/api`.
-2. Verstuur `POST /auth/register` met JSON-velden `firstName`, `lastName`, `username`, `email` en `password`. Verwacht 201. Verstuur daarna `POST /auth/login` met dezelfde `email` en `password`. Verwacht 200.
+2. Verstuur `POST /auth/register` met JSON-velden `firstName`, `lastName`, `username`, `email` en `password`. Kies een fictieve waarde van 15 tot 72 ASCII-letters. Verwacht 201. Verstuur daarna `POST /auth/login` met dezelfde `email` en `password`. Verwacht 200.
 3. Gebruik bij beide requests onder **Scripts → Post-response** het onderstaande script. Stel `expected` voor de tweede testronde in op `60`.
 
 ```javascript
@@ -428,8 +428,8 @@ node --input-type=module -e "import { startAuthTestServer } from './test/fixture
 
 Gebruik alleen deze testserver op `http://127.0.0.1:3103/api/auth`. Kies in Postman **No Auth** en **Body → raw → JSON**.
 
-1. Verstuur `POST /register` met `{"firstName":"Test","lastName":"Student","username":"auth03","email":"student@example.test","password":"Demo-03!"}`. Verwacht 201.
-2. Verstuur `POST /login` met `{"email":"student@example.test","password":"Demo-03!"}`. Verwacht 200. Houd de JWT buiten screenshots.
+1. Verstuur `POST /register` met `{"firstName":"Test","lastName":"Student","username":"auth03","email":"student@example.test","password":"fictieve testzin voor auth03"}`. Verwacht 201.
+2. Verstuur `POST /login` met `{"email":"student@example.test","password":"fictieve testzin voor auth03"}`. Verwacht 200. Houd de JWT buiten screenshots.
 3. Vervang alleen het testwachtwoord door `onjuist`. Verstuur vijf keer binnen hetzelfde venster. Elke poging geeft 401, bij de vijfde staat `remaining=0` in `RateLimit`.
 4. Verstuur nogmaals. Controleer 429, de foutmelding en **Headers → Retry-After**. Het juiste testwachtwoord geeft binnen hetzelfde venster ook 429.
 5. Laat de server draaien en wacht het laatst gemelde aantal seconden plus één seconde. Herhaal de correcte login en controleer 200. Stop de testserver met Ctrl+C. Een herstart wist de tijdelijke student en de teller en vormt dus geen bewijs van automatisch herstel.
@@ -493,3 +493,45 @@ $test = Read-Host 'Kies een tijdelijke ASCII-testwaarde voor AUTH-04' -AsSecureS
 | `/api/community/sets` | Student | 200 `[{"id":2,"is_liked":1}]` |
 
 Stop de server met Ctrl+C. Voer in dezelfde PowerShell-terminal in de backendmap `$test.Dispose(); Remove-Variable test` uit. Verwijder `auth04-demo` uit de lokale Vault en herstel de vorige scriptinstelling. De tijdelijke accounts en sleutel verdwijnen met het testproces.
+
+## AUTH-05 – Wachtwoordvereisten
+
+Bij registratie en wijziging van het eigen wachtwoord controleert de backend het nieuwe wachtwoord vóór een databasequery of bcrypt-hash. Beide formulieren gebruiken dezelfde functie uit `shared/passwordPolicy.mjs` in de hoofdmap. Neem die map mee bij het uitrollen van de backend en het bouwen van de frontend.
+
+- Minstens 15 Unicode-codepunten en maximaal 72 UTF-8-bytes. [bcrypt verwerkt alleen de eerste 72 bytes](https://github.com/kelektiv/node.bcrypt.js#security-issues-and-concerns). De server weigert langere invoer met HTTP 400.
+- Spaties aan de randen blijven behouden. Een lege waarde, alleen witruimte, ongeldige Unicode en andere datatypes dan tekst worden geweigerd. Er zijn geen verplichte tekencombinaties.
+- Login en controle van het huidige wachtwoord blijven bestaande hashes accepteren. Een oude hash kan eerder afgekapt materiaal niet herstellen. Een wachtwoordwijziging past de nieuwe regels toe.
+
+### Regressietests en Postman
+
+Open Windows PowerShell **in de backendmap**. Voer alle vijf suites uit.
+
+```powershell
+node --test --test-reporter=tap test/auth-01.test.js test/auth-02.test.js test/auth-03.test.js test/auth-04.test.js test/auth-05.test.js
+```
+
+Start daarna **in de backendmap** de geïsoleerde server. Gebruik alleen de fictieve gegevens van de collectie.
+
+```powershell
+node --input-type=module -e "import { startAuth05Server } from './test/fixtures/auth-05-server.js'; const { base } = await startAuth05Server('x'.repeat(12), 3105); console.log('AUTH-05 met gesimuleerde database op ' + base)"
+```
+
+De server luistert alleen op `http://127.0.0.1:3105`. De melding `DB pool created` komt uit de bestaande databasemodule. De test vervangt de pool door een simulatie vóór het laden van de routes. Het proces gebruikt een tijdelijke JWT-sleutel en leest geen lokale `.env`.
+
+1. Kies in Postman Desktop **Import** en selecteer vanuit de hoofdmap `backend/test/auth-05.postman_collection.json`.
+2. Open **StudyMemora AUTH-05** en kies **Run → Run manually**. Kies geen environment. Selecteer alle acht requests in de oorspronkelijke volgorde, één iteratie. Laat het bewaren van responses uitgeschakeld.
+3. Start de run. De collectie gebruikt JSON en genereert fictieve waarden in het pre-requestscript. Request 02 zet het JWT in een lokale runvariabele. Requests 04 en 05 sturen dit automatisch mee als Bearer-token. Voer deze requests samen uit.
+4. Controleer per request de status en de testnaam in **Test Results**. Houd de body van succesvolle registraties en logins, de autorisatieheaders, de console en alle wachtwoordwaarden buiten beeld.
+
+| Nr. | Methode en pad | Test | Verwachte status en JSON-velden |
+|---|---|---|---|
+| 01 | POST `/api/auth/register` | 14 letters | 400 · `error` = `Het wachtwoord moet minstens 15 tekens bevatten.` |
+| 02 | POST `/api/auth/register` | 15 letters | 201 · `message` = `Account succesvol aangemaakt!`, `token`, `user` |
+| 03 | POST `/api/auth/register` | 37 keer é, 74 bytes | 400 · `error` = `Het wachtwoord mag maximaal 72 UTF-8-bytes bevatten.` |
+| 04 | PUT `/api/change-password` | 14 letters, gelijke bevestiging | 400 · `message` = `Het wachtwoord moet minstens 15 tekens bevatten.` |
+| 05 | PUT `/api/change-password` | Geldige wachtwoordzin en gelijke bevestiging | 200 · `message` = `Wachtwoord succesvol gewijzigd` |
+| 06 | POST `/api/auth/login` | Vervangen wachtwoord | 401 · `error` = `Ongeldige inloggegevens.` |
+| 07 | POST `/api/auth/login` | Nieuwe wachtwoordzin | 200 · `token`, `user.email` = `new@example.test` |
+| 08 | POST `/api/auth/login` | Bestaand fictief account met 12 tekens | 200 · `token`, `user.email` = `legacy@example.test` |
+
+Stop de testserver met **Ctrl+C**. Start het proces opnieuw voor elke volgende run. Dat verwijdert de tijdelijke accounts en tellers en voorkomt een registratieconflict (409). Er is geen databaseopruiming nodig.

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import AdminSideNav from "../../components/AdminSideNav";
+import { passwordHint, validateNewPassword } from "../../../../shared/passwordPolicy.mjs";
 
 import "../../styles/pages/admin/AdminProfile.css";
 
@@ -67,6 +68,12 @@ export default function AdminProfile() {
 
     // Oude melding resetten
     setMessage(null);
+
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      setMessage(passwordError);
+      return;
+    }
 
     // Controleren of nieuwe wachtwoorden overeenkomen
     if (newPassword !== confirmPassword) {
@@ -180,9 +187,11 @@ export default function AdminProfile() {
                   <input
                     type="password"
                     placeholder="Nieuw wachtwoord"
+                    aria-describedby="new-password-hint"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
+                  <small id="new-password-hint">{passwordHint}</small>
                   <input
                     type="password"
                     placeholder="Nieuw wachtwoord bevestigen"
