@@ -1,83 +1,76 @@
 // backend/src/middleware/auth.js
 
 import jwt from 'jsonwebtoken';
-import { JWT_SECRET } from '../config/jwt.js';
+import { JWT_SECRET, MAX_JWT_SECONDS } from '../config/jwt.js';
 
-// Middleware om routes te beschermen die enkel toegankelijk zijn na login
-export default function auth(req, res, next) {
-    const authHeader = req.headers.authorization; 
-    // JWT wordt normaal meegestuurd in de Authorization header (Bearer <token>)
+// Gebruik overal dezelfde identiteit. Oudere tokens kunnen 'id' in plaats van 'userId' bevatten.
+function normalizeUser(claims) {
+    if (!claims || typeof claims !== 'object' || Array.isArray(claims)) return null;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        // Als er geen geldige Authorization header is, weigeren we toegang
-        return res.status(401).json({ error: 'Geen toegang. Log eerst in.' });
+    const { userId, id = userId, email, role } = claims;
+    if (userId !== undefined && userId !== id) return null;
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    if (typeof email !== 'string' || email.length > 255) return null;
+    const address = email.trim();
+    if (!/^[^\s@]+@[^\s@]+$/.test(address)) return null;
+    if (role !== 'student' && role !== 'admin') return null;
+
+    return { id, email: address, role };
+}
+
+// Controleer de handtekening en vervaltijd voordat we claims gebruiken.
+function verifyUser(token) {
+    let claims;
+    try {
+        claims = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    } catch {
+        return null;
     }
 
-    const token = authHeader.split(' ')[1]; 
-    // Token uit header halen: "Bearer <token>" → enkel het token nemen
+    // jsonwebtoken controleert exp alleen als die claim aanwezig is.
+    const { iat, exp } = claims;
+    if (!Number.isSafeInteger(iat) || !Number.isSafeInteger(exp)) return null;
+    if (iat <= 0 || iat > Math.floor(Date.now() / 1000)) return null;
+    if (exp <= iat || exp - iat > MAX_JWT_SECONDS) return null;
 
-    try {
-        const decoded = jwt.verify(
-            token,
-            JWT_SECRET
-        ); 
-        // Token decoderen en controleren met JWT_SECRET
-        // Als token ongeldig/verlopen is, gaat hij naar catch
+    return normalizeUser(claims);
+}
 
-        req.user = {
-            id: decoded.userId,
-            email: decoded.email,
-            role: decoded.role
-        }; 
-        // Na verificatie koppelen we user-informatie aan de request → handig in routes
+// Beide groepen beveiligde routes behouden hun bestaande foutmeldingen en statuscodes.
+function createAuthentication({ optional = false, legacy = false } = {}) {
+    return function authenticate(req, res, next) {
+        const header = req.headers.authorization;
+        const match = /^Bearer +(\S+)$/i.exec(header ?? '');
+        req.user = match ? verifyUser(match[1]) : null;
 
-        next(); 
-        // Doorgaan naar volgende middleware/route-handler
-    } catch (error) {
-        // Token bestaat wel maar is ongeldig of verlopen
+        // Publieke routes blijven toegankelijk. Zonder geldig token is de gebruiker anoniem.
+        if (req.user || optional) return next();
+
+        if (legacy) {
+            if (!header) return res.status(401).json({ error: 'No token' });
+            return res.status(403).json({ error: 'Invalid token' });
+        }
+        if (!/^Bearer /i.test(header ?? '')) {
+            return res.status(401).json({ error: 'Geen toegang. Log eerst in.' });
+        }
         return res.status(401).json({ error: 'Ongeldige of verlopen token.' });
-    }
+    };
 }
 
-// Middleware voor optionele authenticatie (voor publieke routes)
-export function optionalAuth(req, res, next) {
-    const authHeader = req.headers.authorization;
-    // Publieke routes mogen bekeken worden zonder login, maar als token aanwezig is gebruiken we hem
+const auth = createAuthentication();
+export default auth;
+export const authenticateJWT = createAuthentication({ legacy: true });
+export const optionalAuth = createAuthentication({ optional: true });
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        req.user = null; 
-        // Geen token betekent gewoon niet ingelogd, maar toch verder laten gaan
+// Admin-only routes vereisen een volledige gebruikersidentiteit met de adminrol.
+function createAdminGuard(message) {
+    return function checkAdmin(req, res, next) {
+        if (normalizeUser(req.user)?.role !== 'admin') {
+            return res.status(403).json({ error: message });
+        }
         return next();
-    }
-
-    const token = authHeader.split(' ')[1];
-
-    try {
-        const decoded = jwt.verify(
-            token,
-            JWT_SECRET
-        ); 
-        // Als token geldig is, zetten we user-informatie op de request
-
-        req.user = {
-            id: decoded.userId,
-            email: decoded.email,
-            role: decoded.role
-        };
-    } catch (error) {
-        // Ongeldige token wordt gewoon genegeerd → user blijft anoniem
-        req.user = null;
-    }
-    next();
+    };
 }
 
-// Middleware voor admin-only routes
-export function adminOnly(req, res, next) {
-    // Controleren of ingelogde gebruiker admin-rol heeft
-    if (req.user?.role !== 'admin') {
-        return res.status(403).json({ error: 'Alleen admins hebben toegang.' });
-        // Als geen admin → toegang geweigerd
-    }
-    next(); 
-    // Admin mag verder
-}
+export const requireAdmin = createAdminGuard('Admins only');
+export const adminOnly = createAdminGuard('Alleen admins hebben toegang.');

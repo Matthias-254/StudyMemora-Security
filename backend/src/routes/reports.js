@@ -1,6 +1,6 @@
 import express from "express";
 import db from "../config/db.js";
-import { authenticateJWT, requireAdmin } from "../routes/auth.js"; // middleware voor JWT & admin check
+import { authenticateJWT, requireAdmin } from "../middleware/auth.js"; // middleware voor JWT & admin check
 
 const router = express.Router();
 

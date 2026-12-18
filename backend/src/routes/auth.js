@@ -7,44 +7,8 @@ import { loginRateLimit } from '../middleware/loginRateLimit.js';
 
 const router = express.Router();        // Router object om API endpoints te groeperen
 
-// ===========================================
-// Middleware — JWT verificatie + rolcheck
-// ===========================================
-
-export const authenticateJWT = (req, res, next) => {
-    const authHeader = req.headers.authorization;
-    // JWT wordt normaal meegestuurd in "Authorization: Bearer <token>"
-
-    if (!authHeader) return res.status(401).json({ error: "No token" });
-    // Geen token betekent niet ingelogd → 401
-
-    const token = authHeader.split(" ")[1];
-    // "Bearer token" → we nemen enkel de tweede waarde
-
-    jwt.verify(token, JWT_SECRET, (err, decoded) => {
-        // Controleert geldigheid + decodeert payload
-
-        if (err) return res.status(403).json({ error: "Invalid token" });
-        // Token bestaat maar is ongeldig of verlopen → 403
-
-        // Normalisatie zodat backend altijd werkt met `id` ongeacht naam in payload
-        req.user = {
-            id: decoded.userId || decoded.id,
-            email: decoded.email,
-            role: decoded.role
-        };
-
-        next(); // Toegang tot volgende handler
-    });
-};
-
-export const requireAdmin = (req, res, next) => {
-    // Controleert of ingelogde gebruiker adminrechten heeft
-    if (req.user.role !== "admin") {
-        return res.status(403).json({ error: "Admins only" });
-    }
-    next(); // Admin krijgt toegang
-};
+// Behoud bestaande imports. De verificatie en rolcontrole staan in de middleware.
+export { authenticateJWT, requireAdmin } from '../middleware/auth.js';
 
 // ===========================================
 // POST /api/auth/register   (registreren)

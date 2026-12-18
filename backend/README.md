@@ -362,7 +362,7 @@ De backend ondersteunt automatische flashcard generatie via **Ollama** (lokale A
 
 Vervang in een bestaande `backend/.env` alleen de regel `JWT_EXPIRES_IN=7d` door `JWT_EXPIRES_IN=1h` en herstart de backend. Laat `JWT_SECRET` ongewijzigd. Een procesvariabele heeft voorrang op het bestand.
 
-De nieuwe duur geldt voor nieuw uitgegeven tokens. Eerder uitgegeven tokens behouden hun oorspronkelijke `exp`. Na expiratie moet de gebruiker opnieuw inloggen. De frontend verwijdert een verlopen token niet automatisch op het vervaltijdstip.
+De ingestelde duur geldt voor nieuw uitgegeven tokens. Sinds AUTH-04 weigert de backend ook eerder uitgegeven tokens met een oorspronkelijke duur boven één uur. Na expiratie moet de gebruiker opnieuw inloggen. De frontend verwijdert een verlopen token niet automatisch op het vervaltijdstip.
 
 ### AUTH-02 testen zonder MariaDB
 
@@ -433,3 +433,63 @@ Gebruik alleen deze testserver op `http://127.0.0.1:3103/api/auth`. Kies in Post
 3. Vervang alleen het testwachtwoord door `onjuist`. Verstuur vijf keer binnen hetzelfde venster. Elke poging geeft 401, bij de vijfde staat `remaining=0` in `RateLimit`.
 4. Verstuur nogmaals. Controleer 429, de foutmelding en **Headers → Retry-After**. Het juiste testwachtwoord geeft binnen hetzelfde venster ook 429.
 5. Laat de server draaien en wacht het laatst gemelde aantal seconden plus één seconde. Herhaal de correcte login en controleer 200. Stop de testserver met Ctrl+C. Een herstart wist de tijdelijke student en de teller en vormt dus geen bewijs van automatisch herstel.
+
+## AUTH-04 – Centrale JWT-middleware
+
+Alle beschermde routers gebruiken `src/middleware/auth.js`. De exports in `src/routes/auth.js` blijven beschikbaar voor bestaande imports. De middleware controleert één Bearer-token met HS256, de geconfigureerde sleutel en de maximale duur uit `src/config/jwt.js`. De claims `iat` en `exp` zijn verplicht. Uitgifte in de toekomst, een ongeldige volgorde of een duur boven 3600 seconden leidt tot weigering.
+
+De identiteit in `req.user` bevat alleen `id`, `email` en `role`. De ID moet een positief geheel getal zijn. Zowel `userId` als de oudere claim `id` zijn ondersteund. Als beide voorkomen, moeten ze overeenkomen. Het e-mailadres wordt getrimd en op basisformaat gecontroleerd. De enige ondersteunde rollen zijn `student` en `admin`. Een actuele databasecontrole op blokkering of rolwijzigingen valt buiten AUTH-04.
+
+| Middleware | Zonder token | Ongeldig of verlopen | Geldig |
+|---|---|---|---|
+| `auth` | 401 | 401 | Gebruiker beschikbaar |
+| `authenticateJWT` | 401 | 403 | Gebruiker beschikbaar |
+| `optionalAuth` | Anoniem | Anoniem | Gebruiker beschikbaar |
+| `requireAdmin` / `adminOnly` | Na verplichte authenticatie | Na verplichte authenticatie | Alleen admin, anders 403 |
+
+### PowerShell
+
+**Vanuit de hoofdmap** toont dit de verificatieplaatsen vóór AUTH-04 en in de werkmap. De zoekopdracht beperkt zich tot de applicatiecode. De tests controleren ook zelf JWT's.
+
+```powershell
+git grep -n -F 'jwt.verify(' 18e2398 -- backend/src
+Get-ChildItem backend/src -Recurse -Filter *.js | Select-String -SimpleMatch 'jwt.verify('
+```
+
+**Vanuit de backendmap** voer je alle regressietests uit met TAP-uitvoer.
+
+```powershell
+node --test --test-reporter=tap test/auth-01.test.js test/auth-02.test.js test/auth-03.test.js test/auth-04.test.js
+```
+
+### Postman met een geïsoleerde server
+
+Start **vanuit de backendmap** een nieuw testproces. Kies een tijdelijke ASCII-testwaarde die je nergens anders gebruikt. De invoer blijft verborgen. De server gebruikt de echte `app.js` en routers met gesimuleerde accounts, een tijdelijke JWT-sleutel, een geldigheidsduur van vijf seconden en zonder MariaDB of lokale `.env`.
+
+```powershell
+$test = Read-Host 'Kies een tijdelijke ASCII-testwaarde voor AUTH-04' -AsSecureString
+[Net.NetworkCredential]::new('', $test).Password | node --input-type=module -e "import { readFileSync } from 'node:fs'; import { startAuth04Server } from './test/fixtures/auth-04-server.js'; await startAuth04Server({ password: readFileSync(0, 'utf8').trim(), port: 3104, duration: '5s' });"
+```
+
+1. Importeer `backend/test/auth-04.postman_collection.json` in Postman Desktop. Gebruik de lokale server op `http://127.0.0.1:3104`. Laat de requestnamen intact, want het script leest de testmodus en verwachte status uit de naam.
+2. Voeg in de lokale Vault de waarde van de testserver toe als `auth04-demo`. Sta scripts tijdelijk toe via **Vault → Settings → Allow Vault secrets in scripts**. Geef alleen de geïmporteerde collectie toegang. Gebruik geen echte accountgegevens.
+3. Kies een request en klik op **Send**, of gebruik **Run collection** met één iteratie. De collectie gebruikt **No Auth** en voegt de header zelf toe. Bij Student en Admin logt ze via `POST /api/auth/login` in als `student@example.test` of `admin@example.test` (200 met token en gebruiker). Ze schrijft de JWT niet naar een environment of console. Bij Verlopen controleert ze eerst HTTP 200, wacht zes seconden en gebruikt dezelfde JWT opnieuw. Bij Ongeldig stuurt ze `Bearer ongeldig`. Bij Zonder ontbreekt de header.
+4. Controleer per request de HTTP-status, de JSON-body en **Test Results**. De tests gebruiken uitsluitend GET na de eventuele login. Neem geen screenshots van de Vault, headers, loginresponse of Postman Console.
+
+| GET-pad | Testmodus | Verwachte status en JSON |
+|---|---|---|
+| `/health` | Zonder | 200 `{"status":"OK"}` |
+| `/api/flashcard-sets/my` | Student | 200 `[]` |
+| `/api/flashcard-sets/my` | Zonder | 401 `{"error":"Geen toegang. Log eerst in."}` |
+| `/api/flashcard-sets/my` | Ongeldig, Verlopen | 401 `{"error":"Ongeldige of verlopen token."}` |
+| `/api/users/me` | Zonder | 401 `{"error":"No token"}` |
+| `/api/users/me` | Ongeldig, Verlopen | 403 `{"error":"Invalid token"}` |
+| `/api/admin/dashboard` | Student | 403 `{"error":"Admins only"}` |
+| `/api/admin/dashboard` | Admin | 200 `{"users":{"total":2,"admins":1}}` |
+| `/api/flashcard-sets/2` | Zonder, Ongeldig | 200 `{"set":{"id":2,"ownerId":1,"title":"Publiek","visibility":"community"},"cards":[]}` |
+| `/api/flashcard-sets/1` | Zonder, Admin | 403 `{"message":"Geen toegang."}` |
+| `/api/flashcard-sets/1` | Student | 200 `{"set":{"id":1,"ownerId":1,"title":"Privé","visibility":"private"},"cards":[]}` |
+| `/api/community/sets` | Zonder, Ongeldig | 200 `[{"id":2,"is_liked":0}]` |
+| `/api/community/sets` | Student | 200 `[{"id":2,"is_liked":1}]` |
+
+Stop de server met Ctrl+C. Voer in dezelfde PowerShell-terminal in de backendmap `$test.Dispose(); Remove-Variable test` uit. Verwijder `auth04-demo` uit de lokale Vault en herstel de vorige scriptinstelling. De tijdelijke accounts en sleutel verdwijnen met het testproces.

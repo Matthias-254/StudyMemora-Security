@@ -5,7 +5,7 @@ import express from 'express';
 import db from '../config/db.js';
 
 // Middleware voor login en admin controle
-import { authenticateJWT, requireAdmin } from '../routes/auth.js';
+import { authenticateJWT, requireAdmin } from '../middleware/auth.js';
 
 // Nieuwe Express router
 const router = express.Router();

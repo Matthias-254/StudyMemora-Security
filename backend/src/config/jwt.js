@@ -10,7 +10,7 @@ if (!JWT_SECRET?.trim()) {
     throw new Error('JWT_SECRET ontbreekt of is leeg. De backend kan niet starten.');
 }
 
-const MAX_JWT_SECONDS = 3600;
+export const MAX_JWT_SECONDS = 3600;
 
 function parseExpiration(value) {
     // Alleen een ontbrekende instelling krijgt de standaardduur van één uur.

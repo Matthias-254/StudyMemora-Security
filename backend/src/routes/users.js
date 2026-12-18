@@ -5,7 +5,7 @@ import express from 'express';
 import db from '../config/db.js';
 
 // Middleware voor JWT en admin check
-import { authenticateJWT, requireAdmin } from '../routes/auth.js';
+import { authenticateJWT, requireAdmin } from '../middleware/auth.js';
 
 // Library voor wachtwoord hashing
 import bcrypt from "bcrypt";

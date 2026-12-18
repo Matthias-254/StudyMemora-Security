@@ -1,6 +1,6 @@
 import express from "express";
 import db from "../config/db.js";
-import { authenticateJWT, requireAdmin } from "../routes/auth.js"; // middleware importeren
+import { authenticateJWT, requireAdmin } from "../middleware/auth.js"; // middleware importeren
 
 const router = express.Router();
 // Router-object van Express om API endpoints te groeperen

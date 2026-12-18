@@ -1,0 +1,126 @@
+{
+  "info": {
+    "name": "StudyMemora AUTH-04 | lokale JWT-controles",
+    "description": "Gebruik uitsluitend de geïsoleerde AUTH-04-server op 127.0.0.1:3104 met een JWT-duur van 5s. Gebruik een zelfgekozen tijdelijke testwaarde in de lokale Postman Vault onder auth04-demo. Geen echte accounts gebruiken. De naam vóór het eerste streepje bepaalt de testmodus.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "noauth" },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base = 'http://127.0.0.1:3104';",
+          "if (!pm.request.url.toString().startsWith(base + '/')) throw new Error('Gebruik de lokale AUTH-04-server.');",
+          "const mode = pm.info.requestName.split(' - ')[0];",
+          "pm.request.headers.remove('Authorization');",
+          "if (mode === 'Ongeldig') {",
+          "    pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ongeldig' });",
+          "} else if (['Student', 'Admin', 'Verlopen'].includes(mode)) {",
+          "    const password = await pm.vault.get('auth04-demo');",
+          "    if (!password) throw new Error('De tijdelijke testwaarde ontbreekt in de lokale Vault.');",
+          "    const email = mode === 'Admin' ? 'admin@example.test' : 'student@example.test';",
+          "    const login = await pm.sendRequest({",
+          "        method: 'POST', url: base + '/api/auth/login',",
+          "        header: { 'Content-Type': 'application/json' },",
+          "        body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+          "    });",
+          "    if (login.code !== 200 || !login.json().token) throw new Error('Testlogin mislukt, HTTP ' + login.code);",
+          "    const value = 'Bearer ' + login.json().token;",
+          "    if (mode === 'Verlopen') {",
+          "        const before = await pm.sendRequest({ method: 'GET', url: pm.request.url.toString(), header: { Authorization: value } });",
+          "        pm.test('Dezelfde JWT vóór expiratie: HTTP 200', () => pm.expect(before.code).to.equal(200));",
+          "        await new Promise(resolve => setTimeout(resolve, 6000));",
+          "    }",
+          "    pm.request.headers.upsert({ key: 'Authorization', value });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const expected = Number(pm.info.requestName.split(' - ')[1]);",
+          "pm.test('HTTP ' + expected, () => pm.response.to.have.status(expected));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Zonder - 200 - Publieke gezondheidscontrole",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/health" }
+    },
+    {
+      "name": "Student - 200 - Geldige JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/my" }
+    },
+    {
+      "name": "Zonder - 401 - Ontbrekende JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/my" }
+    },
+    {
+      "name": "Ongeldig - 401 - Ongeldige JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/my" }
+    },
+    {
+      "name": "Verlopen - 401 - Dezelfde JWT na 6 seconden",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/my" }
+    },
+    {
+      "name": "Zonder - 401 - Profiel zonder JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/users/me" }
+    },
+    {
+      "name": "Ongeldig - 403 - Profiel met ongeldige JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/users/me" }
+    },
+    {
+      "name": "Verlopen - 403 - Profiel na 6 seconden",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/users/me" }
+    },
+    {
+      "name": "Student - 403 - Admincontrole weigert student",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/admin/dashboard" }
+    },
+    {
+      "name": "Admin - 200 - Admincontrole accepteert admin",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/admin/dashboard" }
+    },
+    {
+      "name": "Zonder - 200 - Publieke set zonder JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/2" }
+    },
+    {
+      "name": "Ongeldig - 200 - Publieke set met ongeldige JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/2" }
+    },
+    {
+      "name": "Zonder - 403 - Privéset zonder JWT",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/1" }
+    },
+    {
+      "name": "Student - 200 - Privéset van de student",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/1" }
+    },
+    {
+      "name": "Admin - 403 - Privéset van een andere eigenaar",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/1" }
+    },
+    {
+      "name": "Zonder - 200 - Anonieme community",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/community/sets" }
+    },
+    {
+      "name": "Ongeldig - 200 - Ongeldige JWT blijft anoniem",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/community/sets" }
+    },
+    {
+      "name": "Student - 200 - Gepersonaliseerde community",
+      "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/community/sets" }
+    }
+  ]
+}
