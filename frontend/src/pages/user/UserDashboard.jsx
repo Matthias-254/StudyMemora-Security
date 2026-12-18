@@ -1,3 +1,4 @@
+import { apiFetch, readApiJson } from "../../utils/apiFetch";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiFileText, FiEdit2, FiHeart } from "react-icons/fi";
@@ -16,6 +17,7 @@ export default function UserDashboard() {
   const [warningsOpen, setWarningsOpen] = useState(false);
 
   // Ingelogde gebruiker (van backend)
+  const [profileError, setProfileError] = useState("");
   const [user, setUser] = useState(null);
 
   // Statistieken voor UI
@@ -37,15 +39,12 @@ export default function UserDashboard() {
     const token = localStorage.getItem("token");
     if (!token) return;
 
-    fetch(`${API_BASE}/api/user/warnings`, {
+    apiFetch(`${API_BASE}/api/user/warnings`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(await res.text());
-        return res.json();
-      })
+      .then(readApiJson)
       .then(setWarnings)
       .catch((err) => {
         console.error("Failed to load warnings", err);
@@ -58,21 +57,14 @@ export default function UserDashboard() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch(`${API_BASE}/api/users/me`, {
+    apiFetch(`${API_BASE}/api/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((res) => {
-        if (res.status === 401) {
-          localStorage.removeItem("token");
-          navigate("/login");
-          return null;
-        }
-        return res.json();
-      })
+      .then(readApiJson)
       .then((data) => {
         if (data) setUser(data);
       })
-      .catch((err) => console.error("User error:", err));
+      .catch((err) => setProfileError(err.message));
   }, [navigate]);
 
   /**
@@ -81,11 +73,11 @@ export default function UserDashboard() {
   async function fetchStats() {
     const token = localStorage.getItem("token");
 
-    const res = await fetch(`${API_BASE}/api/users/dashboard/stats`, {
+    const res = await apiFetch(`${API_BASE}/api/users/dashboard/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
     setStats(data);
   }
 
@@ -99,10 +91,10 @@ export default function UserDashboard() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch(`${API_BASE}/api/users/dashboard/favorites`, {
+    apiFetch(`${API_BASE}/api/users/dashboard/favorites`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((res) => res.json())
+      .then(readApiJson)
       .then((data) =>
         setFavorites(
           (Array.isArray(data) ? data : []).map((s) => ({
@@ -168,7 +160,7 @@ export default function UserDashboard() {
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/community/sets/${setId}/like`, {
+      const res = await apiFetch(`${API_BASE}/api/community/sets/${setId}/like`, {
         method: wasLiked ? "DELETE" : "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -205,6 +197,7 @@ export default function UserDashboard() {
     }
   }
 
+  if (profileError) return <p role="alert">{profileError}</p>;
   if (!user) return <p className="dashboard-loading">Laden...</p>;
 
   return (

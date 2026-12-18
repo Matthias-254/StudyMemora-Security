@@ -84,7 +84,7 @@ test('Registratie, login en alle JWT-controles gebruiken dezelfde geconfigureerd
     }
 
     const otherToken = jwt.sign({ userId: 1 }, randomBytes(32));
-    for (const [route, status] of [['/required', 401], ['/optional', 200], ['/authenticated', 403]]) {
+    for (const [route, status] of [['/required', 401], ['/optional', 200], ['/authenticated', 401]]) {
         const result = await fetch(base + route, { headers: { Authorization: `Bearer ${otherToken}` } });
         assert.equal(result.status, status);
         if (route === '/optional') assert.equal(await result.json(), null);

@@ -61,7 +61,7 @@ test('Registratie en login gebruiken 30s en alle controles respecteren de exacte
 
         // Dezelfde JWT één seconde vóór en precies op de vervaltijd aanbieden.
         const headers = { Authorization: `Bearer ${token}` };
-        for (const [path, expiredStatus] of [['/flashcard-sets/my', 401], ['/users/me', 403], ['/flashcard-sets/1', 403]]) {
+        for (const [path, expiredStatus] of [['/flashcard-sets/my', 401], ['/users/me', 401], ['/flashcard-sets/1', 401]]) {
             clock = exp - 1;
             const valid = await fetch(base + path, { headers });
             assert.equal(valid.status, 200, `${action} ${path} vóór exp`);

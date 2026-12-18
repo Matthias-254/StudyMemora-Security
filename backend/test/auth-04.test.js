@@ -45,10 +45,10 @@ async function checkInvalid(header) {
         status: 401, body: { error: 'Ongeldige of verlopen token.' },
     });
     assert.deepEqual(await request('/api/admin/profile', header), {
-        status: 403, body: { error: 'Invalid token' },
+        status: 401, body: { error: 'Invalid token' },
     });
     assert.deepEqual(await request('/api/flashcard-sets/1', header), {
-        status: 403, body: { message: 'Geen toegang.' },
+        status: 401, body: { message: 'Geen toegang.' },
     });
 }
 
@@ -114,7 +114,7 @@ test('Een ongeldige handtekening wordt geweigerd', () => checkInvalid(signed({},
 test('Een afwijkend algoritme wordt geweigerd', () => checkInvalid(signed({}, { algorithm: 'HS384' })));
 test('Een ander schema of extra gegevens in de header geven geen toegang', async () => {
     const other = admin.replace('Bearer ', 'Basic ');
-    assert.equal((await request('/api/admin/profile', other)).status, 403);
+    assert.equal((await request('/api/admin/profile', other)).status, 401);
     assert.equal((await request('/api/flashcard-sets/my', other)).status, 401);
     await checkInvalid(student + ' extra');
 });
@@ -151,9 +151,9 @@ test('Alle wrappers normaliseren userId en id en laten extra claims weg', () => 
 test('Beide admincontroles weigeren ontbrekende en onvolledige identiteiten', () => {
     for (const guard of [middleware.adminOnly, middleware.requireAdmin]) {
         for (const user of [null, undefined, { role: 'admin' }, { ...identity, id: 1 }]) {
-            const res = { status(code) { this.code = code; return this; }, json() {} };
-            guard({ user }, res, () => assert.fail('Onterecht adminrechten verleend'));
-            assert.equal(res.code, 403);
+            const res = { set() {}, status(code) { this.code = code; return this; }, json() {} };
+            guard({ user, headers: {} }, res, () => assert.fail('Onterecht adminrechten verleend'));
+            assert.equal(res.code, user?.id === 1 ? 403 : 401);
         }
         let allowed = false;
         guard({ user: { id: 2, email: 'admin@example.test', role: 'admin' } }, {}, () => { allowed = true; });
@@ -163,9 +163,9 @@ test('Beide admincontroles weigeren ontbrekende en onvolledige identiteiten', ()
 
 test('Optionele authenticatie laat alleen de eigenaar zijn privéset lezen', async () => {
     assert.equal((await request('/api/flashcard-sets/1', student)).status, 200);
-    for (const header of [null, admin, 'Bearer ongeldig']) {
+    for (const [header, status] of [[null, 401], [admin, 403], ['Bearer ongeldig', 401]]) {
         assert.deepEqual(await request('/api/flashcard-sets/1', header), {
-            status: 403, body: { message: 'Geen toegang.' },
+            status, body: { message: 'Geen toegang.' },
         });
     }
 });

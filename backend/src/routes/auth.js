@@ -20,7 +20,8 @@ router.post('/register', async (req, res) => {
         const { firstName, lastName, email, username, school, opleiding, password } = req.body ?? {};
 
         // Validatie — verplichte velden
-        if (!firstName || !lastName || !email || !username) {
+        if (![firstName, lastName, email, username].every(value => typeof value === 'string' && value.trim()) ||
+            [school, opleiding].some(value => value != null && typeof value !== 'string')) {
             return res.status(400).json({ error: 'Vul alle verplichte velden in.' });
         }
 
@@ -105,10 +106,10 @@ router.post('/register', async (req, res) => {
 // ===========================================
 router.post('/login', loginRateLimit, async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body ?? {};
 
         // Basic validatie
-        if (!email || !password) {
+        if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
             return res.status(400).json({ error: 'Vul e-mail en wachtwoord in.' });
         }
 
@@ -125,15 +126,15 @@ router.post('/login', loginRateLimit, async (req, res) => {
 
         const user = users[0];
 
-        // Check op geblokkeerd account
-        if (user.is_blocked) {
-            return res.status(403).json({ error: 'Dit account is geblokkeerd.' });
-        }
-
         // Wachtwoord vergelijken met hashed password
         const isValidPassword = await bcrypt.compare(password, user.password_hash);
         if (!isValidPassword) {
             return res.status(401).json({ error: 'Ongeldige inloggegevens.' });
+        }
+
+        // Toon een blokkering pas nadat het wachtwoord is gecontroleerd.
+        if (user.is_blocked) {
+            return res.status(403).json({ error: 'Dit account is geblokkeerd.' });
         }
 
         // Opslaan timestamp laatste login → handig voor admin monitoring

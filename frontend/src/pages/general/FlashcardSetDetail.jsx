@@ -1,3 +1,4 @@
+import { apiFetch, apiError } from "../../utils/apiFetch";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -41,7 +42,7 @@ export default function FlashcardSetDetail() {
       const token = localStorage.getItem("token");
 
       // API call om set info op te halen
-      const res = await fetch(
+      const res = await apiFetch(
         `http://localhost:3000/api/flashcard-sets/${setId}`,
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -49,7 +50,7 @@ export default function FlashcardSetDetail() {
       );
 
       // Als response niet OK is → error
-      if (!res.ok) throw new Error("Kon set niet laden");
+      if (!res.ok) throw new Error(apiError(res));
 
       // JSON data uitlezen
       const data = await res.json();
@@ -84,7 +85,7 @@ export default function FlashcardSetDetail() {
 
     try {
       // Like request naar community endpoint
-      const res = await fetch(
+      const res = await apiFetch(
         `http://localhost:3000/api/community/sets/${setId}/like`,
         {
           method: "POST",

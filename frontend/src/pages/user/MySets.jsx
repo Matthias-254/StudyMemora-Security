@@ -1,3 +1,4 @@
+import { apiFetch, apiError } from "../../utils/apiFetch";
 // React hooks
 import React, { useState, useEffect } from "react";
 
@@ -59,7 +60,7 @@ export default function MySets() {
     try {
       const token = localStorage.getItem("token");
 
-      const response = await fetch(
+      const response = await apiFetch(
         "http://localhost:3000/api/flashcard-sets/my",
         {
           headers: { Authorization: `Bearer ${token}` },
@@ -89,13 +90,14 @@ export default function MySets() {
   const toggleVisibility = async (setId) => {
     const token = localStorage.getItem("token");
 
-    await fetch(
+    const res = await apiFetch(
       `http://localhost:3000/api/flashcard-sets/${setId}/visibility`,
       {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
       }
     );
+    if (!res.ok) return setError(apiError(res));
 
     fetchMySets();
   };
@@ -106,13 +108,14 @@ export default function MySets() {
 
     const token = localStorage.getItem("token");
 
-    await fetch(
+    const res = await apiFetch(
       `http://localhost:3000/api/flashcard-sets/${setId}`,
       {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       }
     );
+    if (!res.ok) return setError(apiError(res));
 
     fetchMySets();
   };
@@ -125,7 +128,7 @@ export default function MySets() {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch(
+      const res = await apiFetch(
         `http://localhost:3000/api/flashcard-sets/${setId}`,
         {
           headers: { Authorization: `Bearer ${token}` },

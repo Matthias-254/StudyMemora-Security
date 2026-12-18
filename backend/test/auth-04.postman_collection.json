@@ -75,11 +75,11 @@
       "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/users/me" }
     },
     {
-      "name": "Ongeldig - 403 - Profiel met ongeldige JWT",
+      "name": "Ongeldig - 401 - Profiel met ongeldige JWT",
       "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/users/me" }
     },
     {
-      "name": "Verlopen - 403 - Profiel na 6 seconden",
+      "name": "Verlopen - 401 - Profiel na 6 seconden",
       "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/users/me" }
     },
     {
@@ -99,7 +99,7 @@
       "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/2" }
     },
     {
-      "name": "Zonder - 403 - Privéset zonder JWT",
+      "name": "Zonder - 401 - Privéset zonder JWT",
       "request": { "method": "GET", "url": "http://127.0.0.1:3104/api/flashcard-sets/1" }
     },
     {

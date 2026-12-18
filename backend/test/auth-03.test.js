@@ -133,7 +133,9 @@ test('Onvolledige pogingen, onbekende accounts en geblokkeerde accounts tellen m
     assert.equal((await post('/auth/login', {})).status, 400);
     assert.equal((await post('/auth/login', { email: 'ander@example.test', password })).status, 401);
     const { default: db } = await import('../src/config/db.js');
-    t.mock.method(db, 'query', async () => [[{ is_blocked: true }]]);
+    // Ook bij een blokkering wordt eerst het echte testwachtwoord gecontroleerd.
+    const [[account]] = await db.query('SELECT id, name, email, password_hash FROM users WHERE email = ?', [email]);
+    t.mock.method(db, 'query', async () => [[{ ...account, is_blocked: true }]]);
     assert.equal((await login(password)).status, 403);
     assert.equal((await login(password)).status, 429);
 });

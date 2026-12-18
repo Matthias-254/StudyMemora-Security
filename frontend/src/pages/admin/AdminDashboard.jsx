@@ -1,3 +1,4 @@
+import { apiFetch, readApiJson } from "../../utils/apiFetch";
 import React, { useEffect, useState } from "react";
 import AdminSideNav from "../../components/AdminSideNav";
 
@@ -6,6 +7,7 @@ import "../../styles/pages/admin/AdminDashboard.css";
 export default function AdminDashboard() {
 
   // State voor dashboard statistieken (initieel null)
+  const [error, setError] = useState("");
   const [stats, setStats] = useState(null);
 
   // State voor de naam van de admin
@@ -18,22 +20,13 @@ export default function AdminDashboard() {
     const token = localStorage.getItem("token");
 
     // API call om dashboard data op te halen
-    fetch("http://localhost:3000/api/admin/dashboard", {
+    apiFetch("http://localhost:3000/api/admin/dashboard", {
       headers: {
         // Authorization header met Bearer token
         Authorization: `Bearer ${token}`,
       },
     })
-      .then(res => {
-        // Als token ongeldig is → uitloggen en doorsturen naar login
-        if (res.status === 401) {
-          localStorage.clear();
-          window.location.href = "/login";
-          return;
-        }
-        // Response omzetten naar JSON
-        return res.json();
-      })
+      .then(readApiJson)
       .then(data => {
         // Als er data is, stats opslaan in state
         if (data) setStats(data);
@@ -41,11 +34,11 @@ export default function AdminDashboard() {
         // Adminnaam instellen (fallback = "Admin")
         setAdminName(data.admin?.name || "Admin");
       })
-      // Fouten loggen in de console
-      .catch(err => console.error(err));
+      .catch(err => setError(err.message));
   }, []);
 
   // Zolang stats nog niet geladen zijn, loading tekst tonen
+  if (error) return <p role="alert">{error}</p>;
   if (!stats) {
     return <p>Dashboard laden...</p>;
   }

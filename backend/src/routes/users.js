@@ -130,6 +130,8 @@ router.get("/me", authenticateJWT, async (req, res) => {
     [req.user.id]                          // ID uit JWT
   );
 
+  if (!rows.length) return res.status(404).json({ message: "Gebruiker niet gevonden" });
+
   // Stuurt profiel terug
   res.json(rows[0]);
 });
@@ -162,10 +164,10 @@ router.get("/profile-options", authenticateJWT, async (req, res) => {
 
 // Update profiel van ingelogde gebruiker
 router.put("/me", authenticateJWT, async (req, res) => {
-  const { name, email, school, study_program, password } = req.body;
+  const { name, email, school, study_program, password } = req.body ?? {};
 
   // Wachtwoord is verplicht voor update
-  if (!password) {
+  if (typeof password !== "string" || !password) {
     return res.status(400).json({
       message: "Wachtwoord is verplicht"
     });
@@ -177,6 +179,8 @@ router.put("/me", authenticateJWT, async (req, res) => {
     [req.user.id]
   );
 
+  if (!userRows.length) return res.status(404).json({ message: "Gebruiker niet gevonden" });
+
   // Vergelijkt ingegeven wachtwoord met hash
   const valid = await bcrypt.compare(
     password,
@@ -185,7 +189,7 @@ router.put("/me", authenticateJWT, async (req, res) => {
 
   // Fout bij verkeerd wachtwoord
   if (!valid) {
-    return res.status(403).json({
+    return res.status(401).json({
       message: "Wachtwoord incorrect"
     });
   }
@@ -232,13 +236,18 @@ router.put("/me", authenticateJWT, async (req, res) => {
 
 // Verwijdert het eigen account
 router.delete("/me", authenticateJWT, async (req, res) => {
-  const { password } = req.body;
+  const { password } = req.body ?? {};
+  if (typeof password !== "string" || !password) {
+    return res.status(400).json({ message: "Wachtwoord is verplicht" });
+  }
 
   // Haalt wachtwoord-hash op
   const [rows] = await db.query(
     "SELECT password_hash FROM users WHERE id = ?",
     [req.user.id]
   );
+
+  if (!rows.length) return res.status(404).json({ message: "Gebruiker niet gevonden" });
 
   // Controleert wachtwoord
   const valid = await bcrypt.compare(
@@ -247,7 +256,7 @@ router.delete("/me", authenticateJWT, async (req, res) => {
   );
 
   if (!valid) {
-    return res.status(403).json({
+    return res.status(401).json({
       message: "Wachtwoord fout"
     });
   }

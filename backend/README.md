@@ -394,8 +394,8 @@ pm.environment.set('auth02_token', token);
 | GET-pad | Geldig | Verlopen |
 |---|---:|---:|
 | `/flashcard-sets/my` | 200 | 401 |
-| `/users/me` | 200 | 403 |
-| `/flashcard-sets/1` (optionele authenticatie, private testset) | 200 | 403 |
+| `/users/me` | 200 | 401 |
+| `/flashcard-sets/1` (optionele authenticatie, private testset) | 200 | 401 |
 
 Verwijder na afloop `auth02_token` uit het lokale environment. Houd wachtwoorden, volledige JWT's en autorisatieheaders buiten screenshots.
 
@@ -443,7 +443,7 @@ De identiteit in `req.user` bevat alleen `id`, `email` en `role`. De ID moet een
 | Middleware | Zonder token | Ongeldig of verlopen | Geldig |
 |---|---|---|---|
 | `auth` | 401 | 401 | Gebruiker beschikbaar |
-| `authenticateJWT` | 401 | 403 | Gebruiker beschikbaar |
+| `authenticateJWT` | 401 | 401 | Gebruiker beschikbaar |
 | `optionalAuth` | Anoniem | Anoniem | Gebruiker beschikbaar |
 | `requireAdmin` / `adminOnly` | Na verplichte authenticatie | Na verplichte authenticatie | Alleen admin, anders 403 |
 
@@ -483,11 +483,12 @@ $test = Read-Host 'Kies een tijdelijke ASCII-testwaarde voor AUTH-04' -AsSecureS
 | `/api/flashcard-sets/my` | Zonder | 401 `{"error":"Geen toegang. Log eerst in."}` |
 | `/api/flashcard-sets/my` | Ongeldig, Verlopen | 401 `{"error":"Ongeldige of verlopen token."}` |
 | `/api/users/me` | Zonder | 401 `{"error":"No token"}` |
-| `/api/users/me` | Ongeldig, Verlopen | 403 `{"error":"Invalid token"}` |
+| `/api/users/me` | Ongeldig, Verlopen | 401 `{"error":"Invalid token"}` |
 | `/api/admin/dashboard` | Student | 403 `{"error":"Admins only"}` |
 | `/api/admin/dashboard` | Admin | 200 `{"users":{"total":2,"admins":1}}` |
 | `/api/flashcard-sets/2` | Zonder, Ongeldig | 200 `{"set":{"id":2,"ownerId":1,"title":"Publiek","visibility":"community"},"cards":[]}` |
-| `/api/flashcard-sets/1` | Zonder, Admin | 403 `{"message":"Geen toegang."}` |
+| `/api/flashcard-sets/1` | Zonder | 401 `{"message":"Geen toegang."}` |
+| `/api/flashcard-sets/1` | Admin | 403 `{"message":"Geen toegang."}` |
 | `/api/flashcard-sets/1` | Student | 200 `{"set":{"id":1,"ownerId":1,"title":"Privé","visibility":"private"},"cards":[]}` |
 | `/api/community/sets` | Zonder, Ongeldig | 200 `[{"id":2,"is_liked":0}]` |
 | `/api/community/sets` | Student | 200 `[{"id":2,"is_liked":1}]` |
@@ -535,3 +536,41 @@ De server luistert alleen op `http://127.0.0.1:3105`. De melding `DB pool create
 | 08 | POST `/api/auth/login` | Bestaand fictief account met 12 tekens | 200 · `token`, `user.email` = `legacy@example.test` |
 
 Stop de testserver met **Ctrl+C**. Start het proces opnieuw voor elke volgende run. Dat verwijdert de tijdelijke accounts en tellers en voorkomt een registratieconflict (409). Er is geen databaseopruiming nodig.
+
+## AUTH-06 – HTTP-statuscodes voor authenticatie en autorisatie
+
+| HTTP | Betekenis in StudyMemora |
+|---|---|
+| 400 | Ontbrekende of verkeerd getypeerde invoer, ongeldig nieuw wachtwoord of onleesbare JSON. |
+| 401 | Ontbrekende, ongeldige of verlopen JWT bij beschermde gegevens, verkeerde inloggegevens of een verkeerd bevestigingswachtwoord. |
+| 403 | Geldige identiteit zonder de vereiste rol of eigendom, of een geblokkeerd account na correcte wachtwoordcontrole. |
+| 404 | Het gevraagde profiel of de gevraagde set bestaat niet. |
+| 429 | De loginlimiet is bereikt. De bestaande `Retry-After` blijft behouden. |
+| 500 | Onverwachte serverfout met een algemene foutmelding. |
+
+De middleware gebruikt bij een geweigerde Bearer-sessie `WWW-Authenticate: Bearer realm="StudyMemora"`. Bij een ongeldig of verlopen Bearer-token komt daar `error="invalid_token"` bij. CORS maakt deze header leesbaar voor de frontend. De frontend verwijdert alleen de huidige sessie als deze wordt afgewezen. Een fout wachtwoord bij profielbeheer en een 403 laten de sessie intact.
+
+Publieke gegevens blijven zonder geldige JWT anoniem toegankelijk. Een privéset vereist een geldige JWT en de juiste eigenaar. Voor het wijzigen, verwijderen en wisselen van zichtbaarheid controleert de server de eigenaar vóór de eerste schrijfactie.
+
+### Aangepaste regressiecontroles
+
+- AUTH-01 en AUTH-02 verwachten voortaan 401 bij een geweigerde JWT, ook op het profiel en bij het lezen van een privéset.
+- De fictieve geblokkeerde gebruiker van AUTH-03 bevat nu de bestaande testhash. De test blijft 403 bij een correct wachtwoord en vervolgens 429 eisen. Een verkeerd wachtwoord blijft 401 geven, ook voor een geblokkeerd account.
+- AUTH-04 en de bijbehorende Postman-collectie verwachten 401 bij ontbrekende of ongeldige authenticatie. Een geldige student op een adminroute en een andere eigenaar krijgen nog steeds 403. De controles op claims, rollen en handtekeningen blijven actief.
+- AUTH-05 en de bijbehorende collectie behouden hun verwachtingen. AUTH-06 test onder meer de challenge, het onderscheid met wachtwoordfouten, de frontendreactie en de foutresponses.
+
+### Minimale bewijsvoering
+
+Voer beide commando's in PowerShell uit vanuit de **hoofdmap van de repository**. Het eerste voert alle regressietests uit.
+
+```powershell
+node --test --test-reporter=tap backend/test/auth-01.test.js backend/test/auth-02.test.js backend/test/auth-03.test.js backend/test/auth-04.test.js backend/test/auth-05.test.js backend/test/auth-06.test.js
+```
+
+Het tweede start de bestaande geïsoleerde Express-testserver op `127.0.0.1:3106`, voert de HTTP-controles uit en sluit de server zelf af. De fictieve accounts, testhash en sleutel bestaan alleen tijdens de uitvoering. Bij een afwijkende status eindigt het script met exitcode 1.
+
+```powershell
+node backend/scripts/auth-06-check.js
+```
+
+Leg de centrale middleware in `backend/src/middleware/auth.js` van `rejectBearer` tot en met de rolcontrole, het testtotaal en de ene HTTP-tabel vast. Postman en een afzonderlijk draaiende backend zijn hiervoor niet nodig.

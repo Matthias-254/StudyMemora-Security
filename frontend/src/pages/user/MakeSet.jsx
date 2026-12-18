@@ -1,3 +1,4 @@
+import { apiFetch } from "../../utils/apiFetch";
 // React hooks
 import { useEffect, useMemo, useState } from "react";
 
@@ -83,7 +84,7 @@ export default function MakeSet() {
 
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(SCHOOLS_URL, {
+      const res = await apiFetch(SCHOOLS_URL, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -167,7 +168,7 @@ export default function MakeSet() {
     };
 
     try {
-      const res = await fetch(API_URL, {
+      const res = await apiFetch(API_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

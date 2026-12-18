@@ -19,7 +19,7 @@ const app = express();
 
 // Zonder vertrouwde reverse proxy komt het client-IP rechtstreeks van de verbinding.
 app.set("trust proxy", false);
-app.use(cors());
+app.use(cors({ exposedHeaders: ["WWW-Authenticate"] }));
 app.use(express.json());
 
 // ROUTES
@@ -41,6 +41,15 @@ app.use("/api", contactRouter);
 // TEST
 app.get("/ping", (req, res) => res.send("pong"));
 app.get("/health", (req, res) => res.json({ status: "OK" }));
+
+// Geef bij parserfouten en onverwachte fouten nooit invoer of stacktraces terug.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: "Ongeldige aanvraag." });
+  }
+  res.status(500).json({ error: "Er is iets misgegaan. Probeer opnieuw." });
+});
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {

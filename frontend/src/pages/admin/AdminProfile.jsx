@@ -1,3 +1,4 @@
+import { apiFetch, apiError } from "../../utils/apiFetch";
 import React, { useEffect, useState } from "react";
 import AdminSideNav from "../../components/AdminSideNav";
 import { passwordHint, validateNewPassword } from "../../../../shared/passwordPolicy.mjs";
@@ -38,14 +39,13 @@ export default function AdminProfile() {
         }
 
         // API call om profielgegevens op te halen
-        const res = await fetch("http://localhost:3000/api/admin/profile", {
+        const res = await apiFetch("http://localhost:3000/api/admin/profile", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
 
-        // Als response niet OK is → error gooien
-        if (!res.ok) throw new Error();
+        if (!res.ok) return setError(apiError(res));
 
         // Profieldata opslaan in state
         setAdmin(await res.json());
@@ -86,7 +86,7 @@ export default function AdminProfile() {
       const token = localStorage.getItem("token");
 
       // API call om wachtwoord te wijzigen
-      const res = await fetch("http://localhost:3000/api/change-password", {
+      const res = await apiFetch("http://localhost:3000/api/change-password", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -104,7 +104,7 @@ export default function AdminProfile() {
 
       // Als server fout retourneert → melding tonen
       if (!res.ok) {
-        setMessage(data.message);
+        setMessage(data.message || apiError(res));
         return;
       }
 

@@ -36,8 +36,16 @@ function verifyUser(token) {
     return normalizeUser(claims);
 }
 
-// Beide groepen beveiligde routes behouden hun bestaande foutmeldingen en statuscodes.
-function createAuthentication({ optional = false, legacy = false } = {}) {
+// Eén Bearer-challenge voor alle routes waarvoor een geldige identiteit nodig is.
+export function rejectBearer(req, res, body) {
+    const invalid = /^Bearer +\S/i.test(req.headers.authorization ?? '');
+    const challenge = 'Bearer realm="StudyMemora"' + (invalid ? ', error="invalid_token"' : '');
+    res.set('WWW-Authenticate', challenge);
+    return res.status(401).json(body);
+}
+
+// Alleen de bestaande foutteksten verschillen per groep routes.
+function createAuthentication({ optional = false, missing, invalid } = {}) {
     return function authenticate(req, res, next) {
         const header = req.headers.authorization;
         const match = /^Bearer +(\S+)$/i.exec(header ?? '');
@@ -46,26 +54,24 @@ function createAuthentication({ optional = false, legacy = false } = {}) {
         // Publieke routes blijven toegankelijk. Zonder geldig token is de gebruiker anoniem.
         if (req.user || optional) return next();
 
-        if (legacy) {
-            if (!header) return res.status(401).json({ error: 'No token' });
-            return res.status(403).json({ error: 'Invalid token' });
-        }
-        if (!/^Bearer /i.test(header ?? '')) {
-            return res.status(401).json({ error: 'Geen toegang. Log eerst in.' });
-        }
-        return res.status(401).json({ error: 'Ongeldige of verlopen token.' });
+        return rejectBearer(req, res, { error: header ? invalid : missing });
     };
 }
 
-const auth = createAuthentication();
+const auth = createAuthentication({
+    missing: 'Geen toegang. Log eerst in.',
+    invalid: 'Ongeldige of verlopen token.',
+});
 export default auth;
-export const authenticateJWT = createAuthentication({ legacy: true });
+export const authenticateJWT = createAuthentication({ missing: 'No token', invalid: 'Invalid token' });
 export const optionalAuth = createAuthentication({ optional: true });
 
 // Admin-only routes vereisen een volledige gebruikersidentiteit met de adminrol.
 function createAdminGuard(message) {
     return function checkAdmin(req, res, next) {
-        if (normalizeUser(req.user)?.role !== 'admin') {
+        const user = normalizeUser(req.user);
+        if (!user) return rejectBearer(req, res, { error: 'Geen toegang. Log eerst in.' });
+        if (user.role !== 'admin') {
             return res.status(403).json({ error: message });
         }
         return next();

@@ -1,3 +1,4 @@
+import { apiFetch, apiError } from "../../utils/apiFetch";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -47,7 +48,7 @@ export default function Flashcard() {
       const currentUserId = userData ? JSON.parse(userData).id : null;
 
       // API call om set + cards op te halen
-      const res = await fetch(
+      const res = await apiFetch(
         `http://localhost:3000/api/flashcard-sets/${setId}`,
         {
           headers: {
@@ -57,7 +58,7 @@ export default function Flashcard() {
       );
 
       // Als response niet OK is → error
-      if (!res.ok) throw new Error("Kon flashcards niet laden");
+      if (!res.ok) throw new Error(apiError(res));
 
       // JSON data uitlezen
       const data = await res.json();
@@ -145,7 +146,7 @@ export default function Flashcard() {
         (reportMessage.trim() ? ` - ${reportMessage.trim()}` : "");
 
       // POST request naar reports endpoint
-      const res = await fetch("http://localhost:3000/api/reports", {
+      const res = await apiFetch("http://localhost:3000/api/reports", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

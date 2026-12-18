@@ -1,3 +1,4 @@
+import { apiFetch } from "../../utils/apiFetch";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -115,7 +116,7 @@ export default function Community() {
 
       // Token meesturen als ingelogd zodat backend extra info kan geven (bv is_liked)
       const token = localStorage.getItem("token");
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
@@ -149,7 +150,7 @@ export default function Community() {
       const token = localStorage.getItem("token");
 
       // Detail info van flashcard set ophalen
-      const res = await fetch(`http://localhost:3000/api/flashcard-sets/${setId}`, {
+      const res = await apiFetch(`http://localhost:3000/api/flashcard-sets/${setId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
@@ -190,7 +191,7 @@ export default function Community() {
       const token = localStorage.getItem("token");
 
       // POST request naar saved searches endpoint
-      const response = await fetch(SAVED_SEARCHES_URL, {
+      const response = await apiFetch(SAVED_SEARCHES_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -269,7 +270,7 @@ export default function Community() {
 
     try {
       // API call om like/unlike effectief te doen
-      const res = await fetch(`${API_URL}/${setId}/like`, {
+      const res = await apiFetch(`${API_URL}/${setId}/like`, {
         method: wasLiked ? "DELETE" : "POST",
         headers: { Authorization: `Bearer ${token}` },
       });

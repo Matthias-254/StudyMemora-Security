@@ -5,7 +5,7 @@ import express from "express";
 import db from "../config/db.js";
 
 // Middleware voor login + optionele login
-import auth, { optionalAuth } from "../middleware/auth.js";
+import auth, { optionalAuth, rejectBearer } from "../middleware/auth.js";
 
 // Log om te zien dat router geladen is
 console.log("✅ flashcardSets router geladen");
@@ -248,6 +248,9 @@ router.get("/:id", optionalAuth, async (req, res) => {
   }
 
   // Geen toegang tot private set
+  if (!set.is_public && !req.user) {
+    return rejectBearer(req, res, { message: "Geen toegang." });
+  }
   if (!set.is_public && set.owner_id !== userId) {
     return res.status(403).json({ message: "Geen toegang." });
   }
@@ -285,8 +288,19 @@ router.get("/:id", optionalAuth, async (req, res) => {
   });
 });
 
+// Controleer de eigenaar vóór elke wijziging, ook vóór het vervangen van kaarten.
+async function requireSetOwner(req, res, next) {
+  const [[set]] = await db.query(
+    "SELECT owner_id FROM flashcard_sets WHERE id = ? AND is_deleted = 0",
+    [req.params.id]
+  );
+  if (!set) return res.status(404).json({ message: "Set niet gevonden." });
+  if (set.owner_id !== req.user.id) return res.status(403).json({ message: "Geen toegang." });
+  next();
+}
+
 // Wisselt zichtbaarheid van set
-router.patch("/:id/visibility", auth, async (req, res) => {
+router.patch("/:id/visibility", auth, requireSetOwner, async (req, res) => {
   const setId = req.params.id; // Set ID
   const userId = req.user.id;  // Gebruiker-ID
 
@@ -305,7 +319,7 @@ router.patch("/:id/visibility", auth, async (req, res) => {
 });
 
 // Bewerkt een bestaande set
-router.put("/:id", auth, async (req, res) => {
+router.put("/:id", auth, requireSetOwner, async (req, res) => {
   const setId = req.params.id; // Set ID
   const userId = req.user.id;  // Gebruiker-ID
 
@@ -377,7 +391,7 @@ router.put("/:id", auth, async (req, res) => {
 });
 
 // Soft delete van een set
-router.delete("/:id", auth, async (req, res) => {
+router.delete("/:id", auth, requireSetOwner, async (req, res) => {
   const setId = req.params.id; // Set ID
   const userId = req.user.id;  // Gebruiker-ID
 

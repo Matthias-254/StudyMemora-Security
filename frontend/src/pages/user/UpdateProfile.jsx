@@ -1,3 +1,4 @@
+import { apiFetch, apiError, readApiJson } from "../../utils/apiFetch";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import UserSideNav from "../../components/UserSideNav";
@@ -36,10 +37,10 @@ export default function UpdateProfile() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch(`${API_BASE}/api/users/me`, {
+    apiFetch(`${API_BASE}/api/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then(res => res.json())
+      .then(readApiJson)
       .then(data => {
         setUser(data); // User info opslaan
         // Form meteen invullen met bestaande waarden (UX → niet opnieuw typen)
@@ -50,7 +51,8 @@ export default function UpdateProfile() {
           school: data.school_name || "",
           study_program: data.study_program || "",
         }));
-      });
+      })
+      .catch(err => setError(err.message));
   }, []);
 
   /* ==========================================
@@ -62,14 +64,15 @@ export default function UpdateProfile() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch(`${API_BASE}/api/users/profile-options`, {
+    apiFetch(`${API_BASE}/api/users/profile-options`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then(res => res.json())
+      .then(readApiJson)
       .then(data => {
         setSchools(data.schools || []);
         setProgrammes(data.programmes || []);
-      });
+      })
+      .catch(err => setError(err.message));
   }, []);
 
   /* =============================
@@ -87,7 +90,7 @@ export default function UpdateProfile() {
 
     const token = localStorage.getItem("token");
 
-    const res = await fetch(`${API_BASE}/api/users/me`, {
+    const res = await apiFetch(`${API_BASE}/api/users/me`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json", // JSON body
@@ -98,7 +101,7 @@ export default function UpdateProfile() {
 
     if (!res.ok) {
       const data = await res.json();
-      setError(data.message || "Opslaan mislukt");
+      setError(data.message || apiError(res));
       return;
     }
 
@@ -107,6 +110,7 @@ export default function UpdateProfile() {
   };
 
   // Terwijl user nog geladen wordt tijdelijk loading state tonen
+  if (!user && error) return <p role="alert">{error}</p>;
   if (!user) return <p>Laden...</p>;
 
   /* ==========================================

@@ -1,3 +1,4 @@
+import { apiFetch, apiError, readApiJson } from "../../utils/apiFetch";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import UserSideNav from "../../components/UserSideNav";
@@ -8,6 +9,7 @@ const API_BASE = "http://localhost:3000";
 export default function UserProfile() {
   const navigate = useNavigate();
 
+  const [profileError, setProfileError] = useState("");
   const [user, setUser] = useState(null); // ingelogde gebruiker
   const [showDelete, setShowDelete] = useState(false); // delete venster tonen
   const [deletePassword, setDeletePassword] = useState(""); // wachtwoord voor bevestiging
@@ -17,22 +19,14 @@ export default function UserProfile() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch(`${API_BASE}/api/users/me`, {
+    apiFetch(`${API_BASE}/api/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then(res => {
-        // als token ongeldig is -> terug naar login
-        if (res.status === 401) {
-          localStorage.removeItem("token");
-          navigate("/login");
-          return null;
-        }
-        return res.json();
-      })
+      .then(readApiJson)
       .then(data => {
         if (data) setUser(data); // data in state zetten
       })
-      .catch(err => console.error("User fetch error:", err));
+      .catch(err => setProfileError(err.message));
   }, [navigate]);
 
   /* Account verwijderen met extra bevestiging via wachtwoord */
@@ -40,7 +34,7 @@ export default function UserProfile() {
     const token = localStorage.getItem("token");
     setDeleteError("");
 
-    const res = await fetch(`${API_BASE}/api/users/me`, {
+    const res = await apiFetch(`${API_BASE}/api/users/me`, {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -54,7 +48,8 @@ export default function UserProfile() {
       localStorage.removeItem("token");
       navigate("/login");
     } else {
-      setDeleteError("Wachtwoord incorrect");
+      const data = await res.json();
+      setDeleteError(data.message || apiError(res));
     }
   };
 
@@ -68,6 +63,7 @@ export default function UserProfile() {
   };
 
   // zolang user nog niet opgehaald is
+  if (profileError) return <p role="alert">{profileError}</p>;
   if (!user) return <p>Laden...</p>;
 
   return (
