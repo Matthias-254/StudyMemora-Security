@@ -1,4 +1,4 @@
-import { contactSubmission } from "../services/contactSubmission.js";
+import { contactPost } from "../services/contactPost.js";
 import express from "express";
 import db from "../config/db.js";
 import { authenticateJWT, requireAdmin } from "../routes/auth.js"; // middleware importeren
@@ -7,7 +7,7 @@ const router = express.Router();
 // Router-object van Express om API endpoints te groeperen
 
 /* Gebruiker verstuurt contactformulier */
-router.post("/contact", ...contactSubmission(db));
+router.post("/contact", ...contactPost(db));
 
 /* Admin haalt contactberichten op */
 router.get(
