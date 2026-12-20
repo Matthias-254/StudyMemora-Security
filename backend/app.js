@@ -40,7 +40,23 @@ app.use(
 );
 
 
-app.use(cors());
+// Restrict cross-origin access to trusted frontends
+const allowedOrigins = isProduction
+  ? []
+  : [
+      "http://localhost:5173",
+      "http://localhost:4173",
+    ];
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["WWW-Authenticate"],
+    credentials: false,
+  })
+);
 app.use(express.json());
 
 // ROUTES
