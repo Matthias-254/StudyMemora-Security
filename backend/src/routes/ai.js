@@ -1,6 +1,7 @@
 // Express framework importeren
 import express from "express";
 
+import { flashcardGeneration } from "../services/flashcardGeneration.js";
 import { pdfUpload } from "../services/pdfUpload.js";
 
 // Nodig om require te kunnen gebruiken in ES modules
@@ -24,40 +25,7 @@ console.log("✅ ai router geladen");
 router.post("/pdf-to-text", ...pdfUpload(pdfParse));
 
 // Endpoint: tekst omzetten naar flashcards
-router.post("/generate-flashcards", async (req, res) => {
-
-  try {
-    // Haalt tekst uit de request body
-    const { text } = req.body;
-
-    // Controleert of tekst bestaat en niet leeg is
-    if (!text || !String(text).trim()) {
-      // Fout terugsturen als tekst ontbreekt
-      return res.status(400).json({
-        error: "Geen tekst ontvangen"
-      });
-    }
-
-    // Zet tekst zeker om naar een string
-    const safeText = String(text);
-
-    // Genereert flashcards uit de tekst
-    const flashcards =
-      await generateFlashcardsFromText(safeText);
-
-    // Stuurt flashcards terug naar de client
-    res.json({ flashcards });
-
-  } catch (err) {
-    // Logt fout bij flashcards
-    console.error("FLASHCARD ERROR:", err?.message || err);
-
-    // Stuurt foutmelding terug
-    res.status(400).json({
-      error: err?.message || "Flashcards genereren mislukt"
-    });
-  }
-});
+router.post("/generate-flashcards", ...flashcardGeneration(generateFlashcardsFromText));
 
 // Router beschikbaar maken voor andere bestanden
 export default router;
