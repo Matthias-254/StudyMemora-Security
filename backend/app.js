@@ -1,3 +1,4 @@
+import helmet from "helmet";
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
@@ -19,6 +20,25 @@ import aiRouter from "./src/routes/ai.js";
 dotenv.config();
 
 const app = express();
+
+// HTTP security headers
+const isProduction = app.get("env") === "production";
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        "default-src": ["'none'"],
+        "frame-ancestors": ["'none'"],
+        "upgrade-insecure-requests": isProduction ? [] : null,
+      },
+    },
+    strictTransportSecurity: isProduction ? {} : false,
+    xFrameOptions: { action: "deny" },
+    referrerPolicy: { policy: "no-referrer" },
+  })
+);
+
 
 app.use(cors());
 app.use(express.json());
