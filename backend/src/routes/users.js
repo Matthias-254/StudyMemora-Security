@@ -48,9 +48,6 @@ router.get('/', authenticateJWT, requireAdmin, async (req, res) => {
     res.json(users);
 
   } catch (err) {
-    // Logt fout
-    console.error(err);
-
     // Stuurt foutmelding
     res.status(500).json({
       message: 'Kon gebruikers niet ophalen.'
@@ -100,9 +97,6 @@ router.patch('/:id/status', authenticateJWT, requireAdmin, async (req, res) => {
     });
 
   } catch (err) {
-    // Logt fout
-    console.error(err);
-
     // Stuurt foutmelding
     res.status(500).json({
       message: 'Kon status niet wijzigen.'

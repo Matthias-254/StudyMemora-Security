@@ -38,8 +38,6 @@ router.get(
 
     } catch (error) {
       // Logt serverfout
-      console.error("Dashboard error:", error);
-
       // Stuurt foutmelding
       res.status(500).json({ message: "Server error" });
     }
@@ -75,8 +73,6 @@ router.get(
 
     } catch (error) {
       // Logt serverfout
-      console.error("Profile error:", error);
-
       // Stuurt foutmelding
       res.status(500).json({ message: "Server error" });
     }

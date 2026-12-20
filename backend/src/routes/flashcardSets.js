@@ -26,9 +26,6 @@ router.get("/schools", auth, async (req, res) => {
     res.json(rows);
 
   } catch (err) {
-    // Logt fout
-    console.error(err);
-
     // Stuurt foutmelding
     res.status(500).json({ message: "Kon scholen niet ophalen" });
   }
@@ -159,9 +156,6 @@ router.post("/", auth, async (req, res) => {
   } catch (err) {
     // Alles ongedaan maken bij fout
     await connection.rollback();
-
-    // Logt fout
-    console.error(err);
 
     // Stuurt foutmelding
     res.status(500).json({ message: "Kon set niet opslaan." });

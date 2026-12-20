@@ -17,11 +17,15 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+if (!process.env.DB_USER?.trim() || !process.env.DB_PASS?.trim()) {
+  throw new Error("DB_USER and DB_PASS are required.");
+}
+
 const dbConfig = {
     host: process.env.DB_HOST || 'localhost',
     port: process.env.DB_PORT || 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASS || '',
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
     multipleStatements: true
 };
 
@@ -49,13 +53,9 @@ async function seedDatabase() {
         }
 
         console.log('\n✅ Database seeding complete!');
-        console.log('   Test accounts:');
-        console.log('   - admin@studymemora.be (Admin)');
-        console.log('   - student@studymemora.be (Student)');
-        console.log('   Wachtwoord voor alle accounts: password123');
 
     } catch (error) {
-        console.error('✗ Database seeding failed:', error.message);
+        console.error('✗ Database seeding failed:');
         process.exit(1);
     } finally {
         if (connection) {

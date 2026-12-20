@@ -16,11 +16,15 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+if (!process.env.DB_USER?.trim() || !process.env.DB_PASS?.trim()) {
+  throw new Error("DB_USER and DB_PASS are required.");
+}
+
 const dbConfig = {
     host: process.env.DB_HOST || 'localhost',
     port: process.env.DB_PORT || 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASS || '',
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
     multipleStatements: true
 };
 
@@ -74,17 +78,9 @@ async function resetDatabase() {
         console.log('═'.repeat(50));
         console.log('✅ Database reset complete!');
         console.log('═'.repeat(50));
-        console.log('\n📧 Test accounts:');
-        console.log('   admin@studymemora.be (Admin)');
-        console.log('   jan@ehb.be (Student - EHB)');
-        console.log('   lisa@kuleuven.be (Student - KU Leuven)');
-        console.log('   mohammed@ugent.be (Student - UGent)');
-        console.log('   sophie@vub.be (Student - VUB)');
-        console.log('   thomas@uantwerpen.be (Student - UAntwerpen)');
-        console.log('\n🔑 Wachtwoord voor alle accounts: password123\n');
 
     } catch (error) {
-        console.error('✗ Database reset failed:', error.message);
+        console.error('✗ Database reset failed:');
         process.exit(1);
     } finally {
         if (connection) {

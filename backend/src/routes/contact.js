@@ -28,7 +28,6 @@ router.get(
       res.json(rows); 
       // Admin krijgt overzicht van contactberichten terug als JSON
     } catch (err) {
-      console.error("GET /api/admin/contact error:", err);
       res.status(500).json({ error: "Kon contactberichten niet ophalen." });
     }
   }
@@ -67,7 +66,6 @@ router.get(
       res.json(rows[0]); 
       // Specifiek bericht terugsturen
     } catch (err) {
-      console.error("GET /api/admin/contact/:id error:", err);
       res.status(500).json({ error: "Kon contactbericht niet ophalen." });
     }
   }
@@ -95,7 +93,6 @@ router.patch(
       res.json({ ok: true }); 
       // PATCH bevestigt wijziging
     } catch (err) {
-      console.error("PATCH unread error:", err);
       res.status(500).json({ error: "Kon status niet aanpassen." });
     }
   }
@@ -123,7 +120,6 @@ router.delete(
       res.json({ ok: true }); 
       // Bericht succesvol verwijderd
     } catch (err) {
-      console.error("DELETE contact error:", err);
       res.status(500).json({ error: "Kon contactbericht niet verwijderen." });
     }
   }

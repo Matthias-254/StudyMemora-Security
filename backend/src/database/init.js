@@ -14,11 +14,15 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+if (!process.env.DB_USER?.trim() || !process.env.DB_PASS?.trim()) {
+  throw new Error("DB_USER and DB_PASS are required.");
+}
+
 const dbConfig = {
   host: process.env.DB_HOST || "127.0.0.1",
   port: process.env.DB_PORT || 3306,
-  user: process.env.DB_USER || "root",
-  password: process.env.DB_PASS || "",
+  user: process.env.DB_USER,
+  password: process.env.DB_PASS,
   multipleStatements: true,
 };
 
@@ -54,7 +58,7 @@ async function initDatabase() {
     console.log("\n✓ Database initialization complete!");
     console.log(`Database: ${process.env.DB_NAME || "studymemora"}`);
   } catch (error) {
-    console.error("✗ Database initialization failed:", error.message);
+    console.error("✗ Database initialization failed:");
     process.exit(1);
   } finally {
     if (connection) await connection.end();

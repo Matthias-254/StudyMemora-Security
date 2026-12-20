@@ -27,7 +27,6 @@ router.get("/admin/reports", authenticateJWT, requireAdmin, async (req, res) => 
 
     res.json(rows);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch reports" });
   }
 });
@@ -62,7 +61,6 @@ router.get("/admin/reports/:id", authenticateJWT, requireAdmin, async (req, res)
 
     res.json(rows[0]);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch report detail" });
   }
 });
@@ -96,7 +94,6 @@ router.get("/admin/reports/:id/flashcards", authenticateJWT, requireAdmin, async
 
     res.json(cards);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch flashcards" });
   }
 });
@@ -122,7 +119,6 @@ router.patch("/admin/reports/:id/close", authenticateJWT, requireAdmin, async (r
 
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to close report" });
   }
 });
@@ -145,7 +141,6 @@ router.patch("/admin/reports/:id/delete-set", authenticateJWT, requireAdmin, asy
 
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to delete set" });
   }
 });
@@ -184,7 +179,6 @@ router.post("/admin/reports/:id/warn", authenticateJWT, requireAdmin, async (req
 
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to send warning" });
   }
 });
@@ -226,7 +220,6 @@ router.post("/reports", authenticateJWT, async (req, res) => {
 
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Rapporteren mislukt" });
   }
 });
@@ -250,7 +243,6 @@ router.get("/user/warnings", authenticateJWT, async (req, res) => {
 
     res.json(rows);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch warnings" });
   }
 });

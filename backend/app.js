@@ -14,6 +14,7 @@ import savedSearchesRouter from "./src/routes/savedSearches.js";
 import changePasswordRouter from "./src/routes/change-password.js";
 
 import contactRouter from "./src/routes/contact.js";
+import { securityEvents } from "./src/middleware/securityEvents.js";
 import aiRouter from "./src/routes/ai.js";
 
 
@@ -57,6 +58,7 @@ app.use(
     credentials: false,
   })
 );
+app.use("/api", securityEvents());
 app.use(express.json());
 
 // ROUTES
