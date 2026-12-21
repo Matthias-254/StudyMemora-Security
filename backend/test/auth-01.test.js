@@ -42,10 +42,14 @@ test('Registratie, login en alle JWT-controles gebruiken dezelfde geconfigureerd
     // Simuleer uitsluitend de database. De routes, bcrypt en JWT-verwerking zijn echt.
     let user;
     t.mock.method(mysql, 'createPool', () => ({
+        async execute(sql, [id]) {
+            if (!sql.includes('session_version FROM users')) throw new Error('Onverwachte sessiequery');
+            return [user?.id === id ? [user] : []];
+        },
         async query(sql, params) {
             if (sql.includes('SELECT id FROM users')) return [[]];
             if (sql.includes('INSERT INTO users')) {
-                user = { id: 1, name: params[0], email, password_hash: params[2], role: 'student' };
+                user = { id: 1, name: params[0], email, password_hash: params[2], role: 'student', is_blocked: 0, session_version: 1 };
                 return [{ insertId: user.id }];
             }
             if (sql.includes('SELECT id, name, email')) return [[user]];

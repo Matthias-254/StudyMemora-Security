@@ -12,14 +12,26 @@ export async function startAuth04Server({ password, port = 0, duration = '1h' })
     if (!password) throw new Error('Kies een tijdelijk testwachtwoord.');
     const hash = await bcrypt.hash(password, 10);
     const accounts = [
-        { id: 1, name: 'Test Student', email: 'student@example.test', role: 'student' },
-        { id: 2, name: 'Test Admin', email: 'admin@example.test', role: 'admin' },
+        { id: 1, name: 'Test Student', email: 'student@example.test', role: 'student', is_blocked: 0, session_version: 1 },
+        { id: 2, name: 'Test Admin', email: 'admin@example.test', role: 'admin', is_blocked: 0, session_version: 1 },
     ];
     const pool = {
+        async getConnection() {
+            return {
+                async beginTransaction() {},
+                execute: pool.query.bind(pool),
+                async rollback() {},
+                release() {},
+            };
+        },
+        async execute(sql, [id]) {
+            if (!sql.includes('session_version FROM users')) throw new Error('Onverwachte sessiequery');
+            return [accounts.filter(account => account.id === id)];
+        },
         async query(sql, params = []) {
             if (sql.includes('SELECT id, name, email, password_hash')) {
                 const user = accounts.find(account => account.email === params[0]);
-                return [user ? [{ ...user, password_hash: hash, is_blocked: false }] : []];
+                return [user ? [{ ...user, password_hash: hash }] : []];
             }
             if (sql.includes('UPDATE users SET last_login_at')) return [{ affectedRows: 1 }];
             if (sql.includes('FROM users u')) {
@@ -62,7 +74,7 @@ export async function startAuth04Server({ password, port = 0, duration = '1h' })
         if (!server.listening) await once(server, 'listening');
         const base = `http://127.0.0.1:${server.address().port}`;
         console.log(`AUTH-04 zonder MariaDB op ${base}`);
-        return { app, server, base, pool };
+        return { app, server, base, pool, accounts };
     } finally {
         binding.mock.restore();
         createPool.mock.restore();

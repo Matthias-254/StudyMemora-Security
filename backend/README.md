@@ -239,6 +239,9 @@ De backend ondersteunt automatische flashcard generatie via **Ollama** (lokale A
 | POST | `/sets/:id/report` | Set rapporteren |
 
 ### AI (`/api/ai`)
+
+Beide POST-routes vereisen een geldige Bearer-sessie vóór de eigen limiter en verwerking. De PDF- en tekstlimieten blijven gelden. Voorbereide vraag-antwoordparen worden lokaal verwerkt. Voor Ollama geldt een deadline van 30 seconden, inclusief het lezen van het antwoord. Een time-out geeft HTTP 504.
+
 | Method | Endpoint | Beschrijving |
 |--------|----------|--------------|
 | POST | `/pdf-to-text` | PDF naar tekst converteren |
@@ -388,7 +391,21 @@ Gebruik alleen deze testserver op `http://127.0.0.1:3103/api/auth`. Kies in Post
 
 Alle beschermde routers gebruiken `src/middleware/auth.js`. De exports in `src/routes/auth.js` blijven beschikbaar voor bestaande imports. De middleware controleert één Bearer-token met HS256, de geconfigureerde sleutel en de maximale duur uit `src/config/jwt.js`. De claims `iat` en `exp` zijn verplicht. Uitgifte in de toekomst, een ongeldige volgorde of een duur boven 3600 seconden leidt tot weigering.
 
-De identiteit in `req.user` bevat alleen `id`, `email` en `role`. De ID moet een positief geheel getal zijn. Zowel `userId` als de oudere claim `id` zijn ondersteund. Als beide voorkomen, moeten ze overeenkomen. Het e-mailadres wordt getrimd en op basisformaat gecontroleerd. De enige ondersteunde rollen zijn `student` en `admin`. Een actuele databasecontrole op blokkering of rolwijzigingen valt buiten AUTH-04.
+De identiteit in `req.user` bevat alleen `id`, `email` en `role`. De ID moet een positief geheel getal zijn. Zowel `userId` als de oudere claim `id` zijn ondersteund. Als beide voorkomen, moeten ze overeenkomen. Het e-mailadres wordt getrimd en op basisformaat gecontroleerd. De enige ondersteunde rollen zijn `student` en `admin`. Sinds JOINT-04A is ook een positieve gehele `sessionVersion` verplicht. De middleware leest de actuele rol, het e-mailadres, de blokstatus en de sessieversie uit MariaDB. Een geblokkeerd of verdwenen account en een afwijkende versie geven op beschermde routes 401. Onvoldoende rechten geven 403. Publieke routes met optionele authenticatie behandelen een ingetrokken token als anoniem.
+
+### JOINT-04A – Bestaande MariaDB-installatie bijwerken
+
+Stop de backend, maak een gecontroleerde back-up van de juiste database en controleer de configuratie voor `studymemora`. Voer vanuit de projecthoofdmap met migratierechten alleen de volgende opdracht uit.
+
+```powershell
+node .\backend\src\database\init.js --sessions-only
+```
+
+Controleer exitcode 0 en de kolom met `SHOW COLUMNS FROM studymemora.users LIKE 'session_version';`. Verwacht een unsigned integer met NOT NULL en standaardwaarde 1. Start daarna de bijgewerkte backend. Gebruik voor deze upgrade geen reset, seed of volledige initialisatie. De afzonderlijke migratie 002 bewaart gebruikers en bestaande versies bij herhaling. Een nieuwe installatie voert 001 en 002 in volgorde uit.
+
+Oude tokens zonder versie vervallen. Log opnieuw in. Een wachtwoordwijziging en elke wijziging van de blokstatus verhogen de versie in dezelfde SQL-update. Deblokkeren herstelt oude sessies dus niet. Accountverwijdering vergrendelt de eigen gebruikersrij en gebruikt één verbinding voor de volledige transactie.
+
+### Gedrag per middleware
 
 | Middleware | Zonder token | Ongeldig of verlopen | Geldig |
 |---|---|---|---|

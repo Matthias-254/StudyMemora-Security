@@ -31,7 +31,7 @@ before(async () => {
     student = (await login(password)).data.token;
     admin = (await login(password, 'admin@example.test')).data.token;
     assert.ok(student && admin);
-    expired = jwt.sign({ userId: 1, email, role: 'student' }, process.env.JWT_SECRET, { expiresIn: -1 });
+    expired = jwt.sign({ sessionVersion: 1, userId: 1, email, role: 'student' }, process.env.JWT_SECRET, { expiresIn: -1 });
 });
 beforeEach(() => loginRateLimit.resetKey('127.0.0.1'));
 after(() => fixture?.server.close());
@@ -41,6 +41,7 @@ for (const [label, token] of [
 ]) {
     test('Een ' + label + ' JWT geeft 401 met Bearer-challenge vóór databasegebruik', async t => {
         const query = t.mock.method(fixture.pool, 'query');
+        const sessions = t.mock.method(fixture.pool, 'execute');
         for (const path of ['users/me', 'admin/dashboard', 'flashcard-sets/my']) {
             const result = await request(path, token());
             assert.equal(result.status, 401, path);
@@ -49,6 +50,7 @@ for (const [label, token] of [
             assert.deepEqual(Object.keys(result.data), ['error']);
         }
         assert.equal(query.mock.callCount(), 0);
+        assert.equal(sessions.mock.callCount(), 0);
     });
 }
 

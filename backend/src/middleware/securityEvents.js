@@ -23,6 +23,7 @@ export function securityEvents({ write = line => console.log(line), now = Date.n
     const area = areas.has(prefix) ? prefix : "other";
     const method = methods.has(req.method) ? req.method : "OTHER";
     const login = method === "POST" && /^\/auth\/login\/?$/.test(path);
+    const registration = method === "POST" && /^\/auth\/register\/?$/.test(path);
 
     res.once("finish", () => {
       const status = res.statusCode;
@@ -33,6 +34,9 @@ export function securityEvents({ write = line => console.log(line), now = Date.n
         timestamp: new Date(time).toISOString(), requestId: randomUUID(),
         level: status >= 500 ? "error" : "warn", event, area, method, status,
       };
+      if (event === "api_error" && (login || registration)) {
+        record.operation = login ? "login" : "registration";
+      }
       const key = area + ":" + event;
       let bucket = buckets.get(key);
       if (!bucket || time >= bucket.until) {

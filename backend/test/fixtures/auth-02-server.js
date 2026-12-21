@@ -16,10 +16,14 @@ export async function startAuthTestServer(duration, port = 0) {
 
     let student;
     mock.method(mysql, 'createPool', () => ({
+        async execute(sql, [id]) {
+            if (!sql.includes('session_version FROM users')) throw new Error('Onverwachte sessiequery');
+            return [student?.id === id ? [student] : []];
+        },
         async query(sql, params) {
             if (sql.includes('SELECT id FROM users')) return [student ? [{ id: 1 }] : []];
             if (sql.includes('INSERT INTO users')) {
-                student = { id: 1, name: params[0], email: params[1], password_hash: params[2], role: 'student' };
+                student = { id: 1, name: params[0], email: params[1], password_hash: params[2], role: 'student', is_blocked: 0, session_version: 1 };
                 return [{ insertId: 1 }];
             }
             if (sql.includes('SELECT id, name, email')) return [student?.email === params[0] ? [student] : []];

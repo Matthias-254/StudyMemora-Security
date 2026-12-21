@@ -32,7 +32,7 @@ try {
     const email = 'student@example.test';
     const student = await check('Login student', 200, 'auth/login', null, { email, password });
     const admin = await check('Login admin', 200, 'auth/login', null, { email: 'admin@example.test', password });
-    const expired = jwt.sign({ userId: 1, role: 'student', email }, process.env.JWT_SECRET, { expiresIn: -1 });
+    const expired = jwt.sign({ sessionVersion: 1, userId: 1, role: 'student', email }, process.env.JWT_SECRET, { expiresIn: -1 });
     await check('Profiel zonder JWT', 401, 'users/me');
     await check('Profiel met ongeldige JWT', 401, 'users/me', 'ongeldig');
     await check('Profiel met verlopen JWT', 401, 'users/me', expired);

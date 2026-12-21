@@ -5,7 +5,7 @@ import express from 'express';
 import db from '../config/db.js';
 
 // Middleware voor JWT en admin check
-import { authenticateJWT, requireAdmin } from '../middleware/auth.js';
+import { authenticateJWT, requireAdmin, rejectBearer } from '../middleware/auth.js';
 
 // Library voor wachtwoord hashing
 import bcrypt from "bcrypt";
@@ -86,7 +86,7 @@ router.patch('/:id/status', authenticateJWT, requireAdmin, async (req, res) => {
 
     // Update blokstatus in database
     await db.query(
-      'UPDATE users SET is_blocked = ? WHERE id = ?',
+      'UPDATE users SET is_blocked = ?, session_version = session_version + 1 WHERE id = ?',
       [newValue, userId]
     );
 
@@ -235,66 +235,62 @@ router.delete("/me", authenticateJWT, async (req, res) => {
     return res.status(400).json({ message: "Wachtwoord is verplicht" });
   }
 
-  // Haalt wachtwoord-hash op
-  const [rows] = await db.query(
-    "SELECT password_hash FROM users WHERE id = ?",
-    [req.user.id]
-  );
-
-  if (!rows.length) return res.status(404).json({ message: "Gebruiker niet gevonden" });
-
-  // Controleert wachtwoord
-  const valid = await bcrypt.compare(
-    password,
-    rows[0].password_hash
-  );
-
-  if (!valid) {
-    return res.status(401).json({
-      message: "Wachtwoord fout"
-    });
-  }
-
-  // Start database-transactie
-  await db.query("START TRANSACTION");
-
+  const id = req.user.id;
+  const connection = await db.getConnection();
+  let active = false;
+  let reusable = false;
   try {
-    // Verwijdert alle gerelateerde data
-    await db.query(
+    await connection.beginTransaction();
+    active = true;
+    // Vergrendel het eigen account tot en met de laatste DELETE.
+    const [[account]] = await connection.execute(
+      `SELECT password_hash FROM users
+       WHERE id = ? AND session_version = ? AND is_blocked = 0 FOR UPDATE`,
+      [id, req.sessionVersion]
+    );
+    if (!account || !await bcrypt.compare(password, account.password_hash)) {
+      active = false;
+      await connection.rollback();
+      reusable = true;
+      if (!account) return rejectBearer(req, res, { message: "Log opnieuw in." });
+      return res.status(401).json({ message: "Wachtwoord fout" });
+    }
+
+    // Waarschuwingen hebben geen ON DELETE CASCADE op gebruiker of rapport.
+    await connection.execute(
+      `DELETE w FROM warnings w
+       JOIN reports r ON r.id = w.report_id
+       JOIN flashcard_sets s ON s.id = r.set_id
+       WHERE w.user_id = ? OR r.reporter_id = ? OR s.owner_id = ?`,
+      [id, id, id]
+    );
+    await connection.execute(
       "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE owner_id = ?)",
-      [req.user.id]
+      [id]
     );
-    await db.query(
-      "DELETE FROM flashcard_sets WHERE owner_id = ?",
-      [req.user.id]
-    );
-    await db.query(
-      "DELETE FROM favorite_searches WHERE user_id = ?",
-      [req.user.id]
-    );
-    await db.query(
-      "DELETE FROM set_likes WHERE user_id = ?",
-      [req.user.id]
-    );
-    await db.query(
-      "DELETE FROM users WHERE id = ?",
-      [req.user.id]
-    );
+    await connection.execute("DELETE FROM flashcard_sets WHERE owner_id = ?", [id]);
+    await connection.execute("DELETE FROM favorite_searches WHERE user_id = ?", [id]);
+    await connection.execute("DELETE FROM set_likes WHERE user_id = ?", [id]);
+    const [result] = await connection.execute("DELETE FROM users WHERE id = ?", [id]);
+    if (result.affectedRows !== 1) throw new Error("Account niet verwijderd");
 
-    // Alles bevestigen
-    await db.query("COMMIT");
-
-    // Succesbericht
+    await connection.commit();
+    active = false;
+    reusable = true;
     res.json({ message: "Account verwijderd" });
-
-  } catch (err) {
-    // Alles ongedaan maken bij fout
-    await db.query("ROLLBACK");
-
-    // Foutmelding
-    res.status(500).json({
-      message: "Verwijderen mislukt"
-    });
+  } catch {
+    if (active) {
+      try {
+        await connection.rollback();
+        reusable = true;
+      } catch {
+        // De transactiestatus is onbekend. Sluit deze verbinding in finally.
+      }
+    }
+    res.status(500).json({ message: "Verwijderen mislukt" });
+  } finally {
+    if (reusable) connection.release();
+    else connection.destroy();
   }
 });
 

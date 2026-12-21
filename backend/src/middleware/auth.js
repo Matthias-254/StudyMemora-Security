@@ -2,6 +2,7 @@
 
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET, MAX_JWT_SECONDS } from '../config/jwt.js';
+import db from '../config/db.js';
 
 // Gebruik overal dezelfde identiteit. Oudere tokens kunnen 'id' in plaats van 'userId' bevatten.
 function normalizeUser(claims) {
@@ -19,7 +20,7 @@ function normalizeUser(claims) {
 }
 
 // Controleer de handtekening en vervaltijd voordat we claims gebruiken.
-function verifyUser(token) {
+async function verifyUser(token) {
     let claims;
     try {
         claims = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
@@ -33,7 +34,19 @@ function verifyUser(token) {
     if (iat <= 0 || iat > Math.floor(Date.now() / 1000)) return null;
     if (exp <= iat || exp - iat > MAX_JWT_SECONDS) return null;
 
-    return normalizeUser(claims);
+    const identity = normalizeUser(claims);
+    const version = claims.sessionVersion;
+    if (!identity || !Number.isSafeInteger(version) || version < 1) return null;
+
+    // Controleer pas na de JWT-validatie de actuele sessie, rol en contactgegevens.
+    const [[account]] = await db.execute(
+        'SELECT id, email, role, is_blocked, session_version FROM users WHERE id = ?',
+        [identity.id]
+    );
+    if (!account || account.is_blocked !== 0 || account.session_version !== version) return null;
+    const user = normalizeUser(account);
+    if (!user || user.id !== identity.id) return null;
+    return { user, version };
 }
 
 // Eén Bearer-challenge voor alle routes waarvoor een geldige identiteit nodig is.
@@ -46,10 +59,12 @@ export function rejectBearer(req, res, body) {
 
 // Alleen de bestaande foutteksten verschillen per groep routes.
 function createAuthentication({ optional = false, missing, invalid } = {}) {
-    return function authenticate(req, res, next) {
+    return async function authenticate(req, res, next) {
         const header = req.headers.authorization;
         const match = /^Bearer +(\S+)$/i.exec(header ?? '');
-        req.user = match ? verifyUser(match[1]) : null;
+        const session = match ? await verifyUser(match[1]) : null;
+        req.user = session?.user ?? null;
+        req.sessionVersion = session?.version;
 
         // Publieke routes blijven toegankelijk. Zonder geldig token is de gebruiker anoniem.
         if (req.user || optional) return next();

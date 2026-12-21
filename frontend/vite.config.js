@@ -8,8 +8,8 @@ const commonPolicy = [
   "frame-ancestors 'none'",
   "form-action 'self'",
   "script-src-attr 'none'",
-  "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
-  "font-src 'self' https://cdnjs.cloudflare.com data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob:",
 ]
 

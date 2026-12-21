@@ -8,7 +8,7 @@ let fixture;
 let student;
 let admin;
 let middleware;
-const identity = { userId: 1, email: 'student@example.test', role: 'student' };
+const identity = { sessionVersion: 1, userId: 1, email: 'student@example.test', role: 'student' };
 
 async function request(path, authorization, method = 'GET', body) {
     const headers = {};
@@ -60,6 +60,7 @@ test('Geldige studentlogin werkt met beide verplichte authenticatiecontracten', 
 });
 
 const required = [
+    'POST /ai/pdf-to-text', 'POST /ai/generate-flashcards',
     'GET /flashcard-sets/schools', 'POST /flashcard-sets', 'GET /flashcard-sets/my',
     'PATCH /flashcard-sets/1/visibility', 'PUT /flashcard-sets/1', 'DELETE /flashcard-sets/1',
     'POST /community/searches', 'POST /community/sets/1/like', 'DELETE /community/sets/1/like',
@@ -85,16 +86,20 @@ async function checkDenied(routes, header, status, error) {
     }
 }
 
-test('Alle 36 beschermde endpoints weigeren een ontbrekende JWT vóór de database', async t => {
+test('Alle 38 beschermde endpoints weigeren een ontbrekende JWT vóór de database', async t => {
     const query = t.mock.method(fixture.pool, 'query');
+    const sessions = t.mock.method(fixture.pool, 'execute');
     await checkDenied(required, null, 401, 'Geen toegang. Log eerst in.');
     await checkDenied([...authenticated, ...adminRoutes], null, 401, 'No token');
+    assert.equal(sessions.mock.callCount(), 0);
     assert.equal(query.mock.callCount(), 0);
 });
 
-test('Alle 14 adminroutes weigeren studenten vóór de database', async t => {
+test('Alle 14 adminroutes weigeren studenten na alleen de sessiecontrole', async t => {
     const query = t.mock.method(fixture.pool, 'query');
+    const sessions = t.mock.method(fixture.pool, 'execute');
     await checkDenied(adminRoutes, student, 403, 'Admins only');
+    assert.equal(sessions.mock.callCount(), adminRoutes.length);
     assert.equal(query.mock.callCount(), 0);
 });
 
@@ -136,12 +141,12 @@ test('Ontbrekende tijdclaims, toekomstige uitgifte en meer dan één uur worden 
     await checkInvalid(signed({}, { expiresIn: 3601 }));
 });
 
-test('Alle wrappers normaliseren userId en id en laten extra claims weg', () => {
+test('Alle wrappers normaliseren userId en id en laten extra claims weg', async () => {
     for (const verify of [middleware.default, middleware.authenticateJWT, middleware.optionalAuth]) {
         for (const claims of [{}, { userId: undefined, id: 1 }, { id: 1 }]) {
             const req = { headers: { authorization: signed({ ...claims, email: ' student@example.test ', extra: true }) } };
             let calls = 0;
-            verify(req, {}, () => calls++);
+            await verify(req, {}, () => calls++);
             assert.equal(calls, 1);
             assert.deepEqual(req.user, { id: 1, email: identity.email, role: 'student' });
         }
@@ -172,7 +177,7 @@ test('Optionele authenticatie laat alleen de eigenaar zijn privéset lezen', asy
 
 test('Publieke inhoud blijft zichtbaar en een ongeldig token levert geen personalisatie op', async () => {
     const req = { headers: { authorization: 'Bearer ongeldig' }, user: { id: 2, role: 'admin' } };
-    middleware.optionalAuth(req, {}, () => {});
+    await middleware.optionalAuth(req, {}, () => {});
     assert.equal(req.user, null);
     for (const header of [null, 'Bearer ongeldig', signed({}, { expiresIn: -1 }), student]) {
         const result = await request('/api/flashcard-sets/2', header);
@@ -184,7 +189,7 @@ test('Publieke inhoud blijft zichtbaar en een ongeldig token levert geen persona
     }
 });
 
-test('Publieke routes werken zonder Authorization-header', async () => {
+test('Publieke routes werken anoniem en beveiligde AI-routes valideren na login', async () => {
     const ping = await fetch(fixture.base + '/ping');
     assert.equal(ping.status, 200);
     assert.equal(await ping.text(), 'pong');
@@ -193,7 +198,10 @@ test('Publieke routes werken zonder Authorization-header', async () => {
     assert.equal((await request('/api/community/sets/2')).status, 200);
 
     // Lege invoer bereikt de bestaande validatie zonder data te schrijven of AI aan te roepen.
-    for (const path of ['/auth/register', '/auth/login', '/contact', '/ai/pdf-to-text', '/ai/generate-flashcards']) {
+    for (const path of ['/auth/register', '/auth/login', '/contact']) {
         assert.equal((await request('/api' + path, null, 'POST', {})).status, 400, path);
+    }
+    for (const path of ['/ai/pdf-to-text', '/ai/generate-flashcards']) {
+        assert.equal((await request('/api' + path, student, 'POST', {})).status, 400, path);
     }
 });

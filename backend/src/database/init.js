@@ -29,10 +29,10 @@ async function initDatabase() {
 
     const migrationsDir = path.join(__dirname, "migrations");
 
-    const migrationFiles = fs
-      .readdirSync(migrationsDir)
-      .filter((f) => f.endsWith(".sql"))
-      .sort();
+    // Bestaande installaties mogen het oorspronkelijke schema niet opnieuw uitvoeren.
+    const migrationFiles = process.argv.includes("--sessions-only")
+      ? ["002_session_version.sql"]
+      : fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
 
     console.log("Running migrations...");
     for (const file of migrationFiles) {

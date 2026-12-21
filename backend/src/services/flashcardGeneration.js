@@ -29,7 +29,10 @@ export function flashcardGeneration(generate) {
     try {
       const flashcards = await generate(cleaned);
       return res.json({ flashcards });
-    } catch {
+    } catch (error) {
+      if (error?.name === "TimeoutError") {
+        return res.status(504).json({ error: "Genereren duurde te lang. Probeer opnieuw." });
+      }
       console.error("flashcard_generation_failed");
       return res.status(500).json({ error: "Flashcards genereren mislukt." });
     }

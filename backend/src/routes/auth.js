@@ -70,14 +70,14 @@ router.post('/register', async (req, res) => {
 
         // Nieuwe gebruiker opslaan
         const [result] = await db.query(
-            `INSERT INTO users (name, email, password_hash, role, school_id, study_program) 
-             VALUES (?, ?, ?, 'student', ?, ?)`,
+            `INSERT INTO users (name, email, password_hash, role, school_id, study_program, session_version)
+             VALUES (?, ?, ?, 'student', ?, ?, 1)`,
             [fullName, email.trim(), passwordHash, schoolId, opleiding?.trim() || null]
         );
 
         // Token genereren zodat gebruiker automatisch ingelogd is na registratie
         const token = jwt.sign(
-            { userId: result.insertId, email: email.trim(), role: 'student' },
+            { userId: result.insertId, email: email.trim(), role: 'student', sessionVersion: 1 },
             JWT_SECRET,
             { expiresIn: JWT_EXPIRES_IN_SECONDS } // Centraal ingestelde geldigheidsduur
         );
@@ -94,8 +94,8 @@ router.post('/register', async (req, res) => {
             }
         });
 
-    } catch (error) {
-        console.error('Register error:', error);
+    } catch {
+        // securityEvents registreert de status en verzoek-ID zonder SQL of invoer.
         res.status(500).json({ error: 'Er is iets misgegaan. Probeer opnieuw.' });
         // Server/database fout → 500
     }
@@ -115,7 +115,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
 
         // Gebruiker ophalen
         const [users] = await db.query(
-            'SELECT id, name, email, password_hash, role, is_blocked FROM users WHERE email = ?',
+            'SELECT id, name, email, password_hash, role, is_blocked, session_version FROM users WHERE email = ?',
             [email.trim()]
         );
 
@@ -146,6 +146,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
                 userId: user.id,
                 email: user.email,
                 role: user.role,
+                sessionVersion: user.session_version,
             },
             JWT_SECRET,
             { expiresIn: JWT_EXPIRES_IN_SECONDS }
@@ -162,8 +163,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
             }
         });
 
-    } catch (error) {
-        console.error('Login error:', error);
+    } catch {
         res.status(500).json({ error: 'Er is iets misgegaan. Probeer opnieuw.' });
     }
 });

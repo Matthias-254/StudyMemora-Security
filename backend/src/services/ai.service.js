@@ -1,5 +1,6 @@
 // API-adres van de lokale Ollama AI
 const OLLAMA_URL = "http://localhost:11434/api/generate";
+const OLLAMA_TIMEOUT_MS = 30_000;
 
 // Maakt tekst proper zonder structuur te breken
 export function cleanText(text) {
@@ -92,7 +93,9 @@ export async function generateFlashcardsFromText(text) {
 
   const prompt = `Maak flashcards:\n${limitedText}`; // AI-prompt
 
+  const signal = AbortSignal.timeout(OLLAMA_TIMEOUT_MS);
   const response = await fetch(OLLAMA_URL, {
+    signal,
     method: "POST",                    // POST request
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -110,7 +113,11 @@ export async function generateFlashcardsFromText(text) {
     throw new Error("Ollama fout");
   }
 
-  const data = await response.json();  // Antwoord lezen
+  // Ook als alleen de headers binnen zijn, geldt dezelfde deadline voor de inhoud.
+  const data = await response.json().catch(error => {
+    signal.throwIfAborted();
+    throw error;
+  });
   const parsed = parseAIJson(data.response); // JSON maken
 
   return cleanAIFlashcards(parsed);    // Resultaat opschonen

@@ -45,8 +45,11 @@ export default function UserProfile() {
 
     if (res.ok) {
       // na verwijderen -> uitloggen en terug naar login
-      localStorage.removeItem("token");
-      navigate("/login");
+      if (localStorage.getItem("token") === token) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        navigate("/login", { replace: true });
+      }
     } else {
       const data = await res.json();
       setDeleteError(data.message || apiError(res));

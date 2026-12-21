@@ -1,5 +1,6 @@
 // Express framework importeren
 import express from "express";
+import auth from "../middleware/auth.js";
 
 import { flashcardGeneration } from "../services/flashcardGeneration.js";
 import { pdfUpload } from "../services/pdfUpload.js";
@@ -22,10 +23,10 @@ const router = express.Router();
 // Log om te zien dat deze router geladen is
 console.log("✅ ai router geladen");
 
-router.post("/pdf-to-text", ...pdfUpload(pdfParse));
+router.post("/pdf-to-text", auth, ...pdfUpload(pdfParse));
 
 // Endpoint: tekst omzetten naar flashcards
-router.post("/generate-flashcards", ...flashcardGeneration(generateFlashcardsFromText));
+router.post("/generate-flashcards", auth, ...flashcardGeneration(generateFlashcardsFromText));
 
 // Router beschikbaar maken voor andere bestanden
 export default router;

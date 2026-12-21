@@ -108,16 +108,12 @@ export default function AdminProfile() {
         return;
       }
 
-      // Succesmelding
-      setMessage("Wachtwoord succesvol gewijzigd");
-
-      // Inputvelden resetten
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-
-      // Formulier sluiten
-      setShowPasswordForm(false);
+      // Alle oude sessies zijn ingetrokken. Laat een latere login in een ander tabblad intact.
+      if (localStorage.getItem("token") === token) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.location.replace("/login");
+      }
     } catch {
       // Foutmelding bij exception
       setMessage("Fout bij wijzigen van wachtwoord");

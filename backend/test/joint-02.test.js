@@ -11,8 +11,10 @@ const body = {
 };
 
 function post(path, data) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (path.startsWith('ai/')) headers.Authorization = 'Bearer ' + owner;
     return fetch(fixture.base + '/api/' + path, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers,
         body: JSON.stringify(data),
     });
 }
@@ -174,7 +176,7 @@ test('JOINT-02 | de vier limieten staan los van elkaar en melden HTTP 429', asyn
     for (const [path, limit] of [
         ['auth/login', 5], ['contact', 5], ['ai/pdf-to-text', 10], ['ai/generate-flashcards', 10],
     ]) {
-        // Ongeldige invoer voorkomt database-, PDF- en modelaanroepen.
+        // Na de eventuele sessiecontrole voorkomt lege invoer verdere verwerking.
         for (let i = 0; i < limit; i++) {
             assert.equal((await post(path, {})).status, 400, path);
         }
