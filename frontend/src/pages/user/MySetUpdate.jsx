@@ -107,6 +107,8 @@ export default function MySetUpdate() {
     if (!title.trim()) return alert("Titel is verplicht");
     if (cleanedCards.length === 0)
       return alert("Minstens één kaart is verplicht");
+    if (cleanedCards.some(c => !c.question || !c.answer))
+      return alert("Vul voor elke kaart zowel de vraag als het antwoord in.");
 
     const token = localStorage.getItem("token");
 

@@ -38,10 +38,6 @@ async function seedDatabase() {
         }
 
         console.log('\n✅ Database seeding complete!');
-        console.log('   Test accounts:');
-        console.log('   - admin@studymemora.be (Admin)');
-        console.log('   - student@studymemora.be (Student)');
-
     } catch {
         console.error('Testgegevens laden mislukt. Controleer DB_HOST, DB_PORT, DB_USER, DB_PASS en DB_NAME.');
         process.exit(1);

@@ -1,5 +1,6 @@
 // Express framework
 import express from "express";
+import { isValidSetId, updateSet } from "../services/updateSet.js";
 
 // Database connectie
 import db from "../config/db.js";
@@ -25,9 +26,6 @@ router.get("/schools", auth, async (req, res) => {
     res.json(rows);
 
   } catch (err) {
-    // Logt fout
-    console.error(err);
-
     // Stuurt foutmelding
     res.status(500).json({ message: "Kon scholen niet ophalen" });
   }
@@ -159,9 +157,6 @@ router.post("/", auth, async (req, res) => {
     // Alles ongedaan maken bij fout
     await connection.rollback();
 
-    // Logt fout
-    console.error(err);
-
     // Stuurt foutmelding
     res.status(500).json({ message: "Kon set niet opslaan." });
 
@@ -290,6 +285,9 @@ router.get("/:id", optionalAuth, async (req, res) => {
 
 // Controleer de eigenaar vóór elke wijziging, ook vóór het vervangen van kaarten.
 async function requireSetOwner(req, res, next) {
+  if (!isValidSetId(req.params.id)) {
+    return res.status(400).json({ message: "Ongeldige set." });
+  }
   const [[set]] = await db.query(
     "SELECT owner_id FROM flashcard_sets WHERE id = ? AND is_deleted = 0",
     [req.params.id]
@@ -323,71 +321,7 @@ router.put("/:id", auth, requireSetOwner, async (req, res) => {
   const setId = req.params.id; // Set ID
   const userId = req.user.id;  // Gebruiker-ID
 
-  const { title, description, subject, visibility, cards, school } = req.body;
-
-  let schoolId = null; // School-ID standaard leeg
-
-  // School zoeken of aanmaken
-  if (school && school.trim()) {
-    const [[existing]] = await db.query(
-      "SELECT id FROM schools WHERE name = ?",
-      [school.trim()]
-    );
-
-    if (existing) {
-      schoolId = existing.id;
-    } else {
-      const [created] = await db.query(
-        "INSERT INTO schools (name) VALUES (?)",
-        [school.trim()]
-      );
-      schoolId = created.insertId;
-    }
-  }
-
-  // Update set
-  await db.query(
-    `
-    UPDATE flashcard_sets
-    SET
-      title = ?,
-      description = ?,
-      course_name = ?,
-      is_public = ?,
-      school_id = ?,
-      cards_count = ?,
-      updated_at = NOW()
-    WHERE id = ? AND owner_id = ?
-    `,
-    [
-      title,
-      description,
-      subject,
-      visibility === "community",
-      schoolId,
-      cards.length,
-      setId,
-      userId,
-    ]
-  );
-
-  // Verwijdert oude flashcards
-  await db.query("DELETE FROM flashcards WHERE set_id = ?", [setId]);
-
-  // Voegt nieuwe flashcards toe
-  for (let i = 0; i < cards.length; i++) {
-    await db.query(
-      `
-      INSERT INTO flashcards
-      (set_id, question, answer, position, created_at, updated_at)
-      VALUES (?, ?, ?, ?, NOW(), NOW())
-      `,
-      [setId, cards[i].question, cards[i].answer, i + 1]
-    );
-  }
-
-  // Bevestiging
-  res.json({ message: "Set bijgewerkt" });
+  return updateSet(db, { setId, userId, body: req.body }, res);
 });
 
 // Soft delete van een set

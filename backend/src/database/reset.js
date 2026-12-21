@@ -62,14 +62,6 @@ async function resetDatabase() {
         console.log('═'.repeat(50));
         console.log('✅ Database reset complete!');
         console.log('═'.repeat(50));
-        console.log('\n📧 Test accounts:');
-        console.log('   admin@studymemora.be (Admin)');
-        console.log('   jan@ehb.be (Student - EHB)');
-        console.log('   lisa@kuleuven.be (Student - KU Leuven)');
-        console.log('   mohammed@ugent.be (Student - UGent)');
-        console.log('   sophie@vub.be (Student - VUB)');
-        console.log('   thomas@uantwerpen.be (Student - UAntwerpen)');
-
     } catch {
         console.error('Databasereset mislukt. Controleer DB_HOST, DB_PORT, DB_USER, DB_PASS en DB_NAME.');
         process.exit(1);

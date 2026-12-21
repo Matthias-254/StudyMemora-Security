@@ -2,7 +2,7 @@
 const OLLAMA_URL = "http://localhost:11434/api/generate";
 
 // Maakt tekst proper zonder structuur te breken
-function cleanText(text) {
+export function cleanText(text) {
   return String(text)          // Zorgt dat het altijd tekst is
     .replace(/\r/g, "")        // Verwijdert \r (Windows newlines)
     .replace(/[ \t]+/g, " ")   // Meerdere spaties → 1 spatie

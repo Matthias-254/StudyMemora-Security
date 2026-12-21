@@ -1,5 +1,6 @@
 import "./src/config/jwt.js";
 import { readPort } from "./src/config/env.js";
+import helmet from "helmet";
 import express from "express";
 import cors from "cors";
 
@@ -14,13 +15,50 @@ import savedSearchesRouter from "./src/routes/savedSearches.js";
 import changePasswordRouter from "./src/routes/change-password.js";
 
 import contactRouter from "./src/routes/contact.js";
+import { securityEvents } from "./src/middleware/securityEvents.js";
 import aiRouter from "./src/routes/ai.js";
 
 const app = express();
 
 // Zonder vertrouwde reverse proxy komt het client-IP rechtstreeks van de verbinding.
 app.set("trust proxy", false);
-app.use(cors({ exposedHeaders: ["WWW-Authenticate"] }));
+
+// HTTP-beveiligingsheaders
+const isProduction = app.get("env") === "production";
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        "default-src": ["'none'"],
+        "frame-ancestors": ["'none'"],
+        "upgrade-insecure-requests": isProduction ? [] : null,
+      },
+    },
+    strictTransportSecurity: isProduction ? {} : false,
+    xFrameOptions: { action: "deny" },
+    referrerPolicy: { policy: "no-referrer" },
+  })
+);
+
+// Sta alleen de vertrouwde lokale frontends toe buiten productie.
+const allowedOrigins = isProduction
+  ? []
+  : [
+      "http://localhost:5173",
+      "http://localhost:4173",
+    ];
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["WWW-Authenticate"],
+    credentials: false,
+  })
+);
+app.use("/api", securityEvents());
 app.use(express.json());
 
 // ROUTES

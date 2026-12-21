@@ -2,7 +2,7 @@
 
 ## Vereisten
 
-- **Node.js** v18 of hoger
+- **Node.js** 24 aanbevolen voor de integratie (Helmet 9 vereist minimaal Node.js 22)
 - **MariaDB** v10.6 of hoger
 - **Ollama** (optioneel, voor AI flashcard generatie)
 
