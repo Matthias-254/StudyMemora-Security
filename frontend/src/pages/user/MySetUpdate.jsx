@@ -1,9 +1,10 @@
+import { apiFetch, apiError, readApiJson } from "../../utils/apiFetch";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "../../styles/pages/user/MySetUpdate.css";
 
-const API_URL = "http://localhost:3000/api/flashcard-sets";
-const SCHOOLS_URL = "http://localhost:3000/api/flashcard-sets/schools";
+const API_URL = "/api/flashcard-sets";
+const SCHOOLS_URL = "/api/flashcard-sets/schools";
 
 export default function MySetUpdate() {
   const navigate = useNavigate();
@@ -29,10 +30,10 @@ export default function MySetUpdate() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    fetch(`${API_URL}/${id}`, {
+    apiFetch(`${API_URL}/${id}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then(res => res.json())
+      .then(readApiJson)
       .then(data => {
         const set = data.set;
 
@@ -43,7 +44,8 @@ export default function MySetUpdate() {
         setCards(data.cards || []);
 
         if (set.subject) setIsSchoolSet(true);
-      });
+      })
+      .catch(err => alert(err.message));
   }, [id]);
 
   /* =========================
@@ -51,11 +53,12 @@ export default function MySetUpdate() {
      ========================= */
   useEffect(() => {
     const token = localStorage.getItem("token");
-    fetch(SCHOOLS_URL, {
+    apiFetch(SCHOOLS_URL, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then(res => res.json())
-      .then(data => setSchools(data || []));
+      .then(readApiJson)
+      .then(data => setSchools(data || []))
+      .catch(err => alert(err.message));
   }, []);
 
   const subjectFinal = useMemo(() => {
@@ -104,6 +107,8 @@ export default function MySetUpdate() {
     if (!title.trim()) return alert("Titel is verplicht");
     if (cleanedCards.length === 0)
       return alert("Minstens één kaart is verplicht");
+    if (cleanedCards.some(c => !c.question || !c.answer))
+      return alert("Vul voor elke kaart zowel de vraag als het antwoord in.");
 
     const token = localStorage.getItem("token");
 
@@ -123,7 +128,7 @@ export default function MySetUpdate() {
       cards: cleanedCards,
     };
 
-    await fetch(`${API_URL}/${id}`, {
+    const res = await apiFetch(`${API_URL}/${id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -132,6 +137,7 @@ export default function MySetUpdate() {
       body: JSON.stringify(payload),
     });
 
+    if (!res.ok) return alert(apiError(res));
     navigate("/user/my-sets");
   };
 

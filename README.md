@@ -1,5 +1,7 @@
 # StudyMemora
 
+Installeer per lokale clone de [SEC-03-controle op geheimen](SEC-03.md) voordat je wijzigingen commit.
+
 StudyMemora is een **AI-ondersteunde studie-webapplicatie** die studenten helpt om **sneller, slimmer en efficiënter te studeren**.  
 De applicatie zet leerstof om in **interactieve flashcards**, laat gebruikers eigen sets maken en delen, en stimuleert leren via een **community-aanpak**.
 
@@ -98,12 +100,14 @@ StudyMemora combineert:
 ## Project opstarten
 
 ### Backend starten
-```bash
-- cd backend
-- npm install
-- npm run dev
+Volg bij een eerste installatie de [lokale installatie en configuratie](backend/README.md#nieuwe-lokale-installatie). Gebruik alleen lege voorbeeldbestanden in Git. Behoud bij een bestaande installatie de lokale omgevingsbestanden en het databasevolume.
+
+Start de bestaande database en voer vanuit de hoofdmap in PowerShell uit.
+
+```powershell
+Set-Location backend
+npm.cmd start
 ```
-- Meer details en configuratie: [backend/README.md](backend/README.md)
 
 ### Frontend starten
 ```bash

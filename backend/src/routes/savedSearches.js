@@ -41,9 +41,6 @@ router.get('/', auth, async (req, res) => {
         res.json(rows);
 
     } catch (error) {
-        // Logt fout
-        console.error('Get saved searches error:', error);
-
         // Stuurt foutmelding
         res.status(500).json({
             error: 'Kon opgeslagen zoekopdrachten niet ophalen.'
@@ -103,9 +100,6 @@ router.post('/', auth, async (req, res) => {
         });
 
     } catch (error) {
-        // Logt fout
-        console.error('Save search error:', error);
-
         // Stuurt foutmelding
         res.status(500).json({
             error: 'Kon zoekopdracht niet opslaan.'
@@ -155,9 +149,6 @@ router.delete('/:id', auth, async (req, res) => {
         });
 
     } catch (error) {
-        // Logt fout
-        console.error('Delete saved search error:', error);
-
         // Stuurt foutmelding
         res.status(500).json({
             error: 'Kon zoekopdracht niet verwijderen.'

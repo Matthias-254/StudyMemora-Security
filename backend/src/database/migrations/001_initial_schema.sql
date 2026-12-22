@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS flashcard_sets (
     study_year INT NULL CHECK (study_year >= 1 AND study_year <= 3),
     programme_name VARCHAR(255) NULL,
     course_name VARCHAR(255) NULL,
-    is_public BOOLEAN NOT NULL DEFAULT TRUE,
+    is_public BOOLEAN NOT NULL DEFAULT FALSE,
     is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     like_count INT NOT NULL DEFAULT 0,
     cards_count INT NOT NULL DEFAULT 0,

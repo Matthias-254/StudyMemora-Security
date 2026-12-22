@@ -4,9 +4,17 @@ node_modules/
 # Vite build folder
 dist/
 
+# Lokale TLS-bestanden
+*.pem
+*.key
+*.pfx
+*.p12
+
 # Environment files
 .env
 .env.*
+!/.env.mariadb.example
+!/backend/.env.example
 
 # OS junk
 .DS_Store

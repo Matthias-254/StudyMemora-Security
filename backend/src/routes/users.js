@@ -1,3 +1,5 @@
+import { isDevelopmentAccount } from "../database/productionAccounts.js";
+import { adminMutation } from "../services/adminAudit.js";
 // Express framework
 import express from 'express';
 
@@ -5,7 +7,7 @@ import express from 'express';
 import db from '../config/db.js';
 
 // Middleware voor JWT en admin check
-import { authenticateJWT, requireAdmin } from '../routes/auth.js';
+import { authenticateJWT, requireAdmin, rejectBearer } from '../middleware/auth.js';
 
 // Library voor wachtwoord hashing
 import bcrypt from "bcrypt";
@@ -48,9 +50,6 @@ router.get('/', authenticateJWT, requireAdmin, async (req, res) => {
     res.json(users);
 
   } catch (err) {
-    // Logt fout
-    console.error(err);
-
     // Stuurt foutmelding
     res.status(500).json({
       message: 'Kon gebruikers niet ophalen.'
@@ -71,38 +70,36 @@ router.patch('/:id/status', authenticateJWT, requireAdmin, async (req, res) => {
   }
 
   try {
-    // Haalt huidige blokstatus op
-    const [rows] = await db.query(
-      'SELECT is_blocked FROM users WHERE id = ?',
-      [userId]
-    );
+    return await adminMutation(req, res, async (tx, userId) => {
+      // Haalt huidige blokstatus op
+      const [rows] = await tx.execute(
+        'SELECT is_blocked FROM users WHERE id = ? FOR UPDATE',
+        [userId]
+      );
 
-    // Controleert of gebruiker bestaat
-    if (rows.length === 0) {
-      return res.status(404).json({
-        message: 'Gebruiker niet gevonden.'
-      });
-    }
+      // Controleert of gebruiker bestaat
+      if (rows.length === 0) {
+        return { status: 404, body: {
+          message: 'Gebruiker niet gevonden.'
+        } };
+      }
 
-    // Wisselt blokstatus (0 ↔ 1)
-    const newValue = rows[0].is_blocked ? 0 : 1;
+      // Wisselt blokstatus (0 ↔ 1)
+      const newValue = rows[0].is_blocked ? 0 : 1;
 
-    // Update blokstatus in database
-    await db.query(
-      'UPDATE users SET is_blocked = ? WHERE id = ?',
-      [newValue, userId]
-    );
+      // Update blokstatus in database
+      await tx.execute(
+        'UPDATE users SET is_blocked = ?, session_version = session_version + 1 WHERE id = ?',
+        [newValue, userId]
+      );
 
-    // Stuurt nieuwe status terug
-    res.json({
-      id: userId,
-      status: newValue ? 'Geblokkeerd' : 'Actief'
+      // Stuurt nieuwe status terug
+      return { action: newValue ? 'account.block' : 'account.unblock', body: {
+        id: userId,
+        status: newValue ? 'Geblokkeerd' : 'Actief'
+      } };
     });
-
   } catch (err) {
-    // Logt fout
-    console.error(err);
-
     // Stuurt foutmelding
     res.status(500).json({
       message: 'Kon status niet wijzigen.'
@@ -129,6 +126,8 @@ router.get("/me", authenticateJWT, async (req, res) => {
     `,
     [req.user.id]                          // ID uit JWT
   );
+
+  if (!rows.length) return res.status(404).json({ message: "Gebruiker niet gevonden" });
 
   // Stuurt profiel terug
   res.json(rows[0]);
@@ -162,10 +161,10 @@ router.get("/profile-options", authenticateJWT, async (req, res) => {
 
 // Update profiel van ingelogde gebruiker
 router.put("/me", authenticateJWT, async (req, res) => {
-  const { name, email, school, study_program, password } = req.body;
+  const { name, email, school, study_program, password } = req.body ?? {};
 
   // Wachtwoord is verplicht voor update
-  if (!password) {
+  if (typeof password !== "string" || !password) {
     return res.status(400).json({
       message: "Wachtwoord is verplicht"
     });
@@ -177,6 +176,8 @@ router.put("/me", authenticateJWT, async (req, res) => {
     [req.user.id]
   );
 
+  if (!userRows.length) return res.status(404).json({ message: "Gebruiker niet gevonden" });
+
   // Vergelijkt ingegeven wachtwoord met hash
   const valid = await bcrypt.compare(
     password,
@@ -185,9 +186,13 @@ router.put("/me", authenticateJWT, async (req, res) => {
 
   // Fout bij verkeerd wachtwoord
   if (!valid) {
-    return res.status(403).json({
+    return res.status(401).json({
       message: "Wachtwoord incorrect"
     });
+  }
+
+  if (isDevelopmentAccount(email)) {
+    return res.status(409).json({ message: "Dit e-mailadres is al in gebruik." });
   }
 
   // Standaard geen school
@@ -232,66 +237,67 @@ router.put("/me", authenticateJWT, async (req, res) => {
 
 // Verwijdert het eigen account
 router.delete("/me", authenticateJWT, async (req, res) => {
-  const { password } = req.body;
-
-  // Haalt wachtwoord-hash op
-  const [rows] = await db.query(
-    "SELECT password_hash FROM users WHERE id = ?",
-    [req.user.id]
-  );
-
-  // Controleert wachtwoord
-  const valid = await bcrypt.compare(
-    password,
-    rows[0].password_hash
-  );
-
-  if (!valid) {
-    return res.status(403).json({
-      message: "Wachtwoord fout"
-    });
+  const { password } = req.body ?? {};
+  if (typeof password !== "string" || !password) {
+    return res.status(400).json({ message: "Wachtwoord is verplicht" });
   }
 
-  // Start database-transactie
-  await db.query("START TRANSACTION");
-
+  const id = req.user.id;
+  const connection = await db.getConnection();
+  let active = false;
+  let reusable = false;
   try {
-    // Verwijdert alle gerelateerde data
-    await db.query(
+    await connection.beginTransaction();
+    active = true;
+    // Vergrendel het eigen account tot en met de laatste DELETE.
+    const [[account]] = await connection.execute(
+      `SELECT password_hash FROM users
+       WHERE id = ? AND session_version = ? AND is_blocked = 0 FOR UPDATE`,
+      [id, req.sessionVersion]
+    );
+    if (!account || !await bcrypt.compare(password, account.password_hash)) {
+      active = false;
+      await connection.rollback();
+      reusable = true;
+      if (!account) return rejectBearer(req, res, { message: "Log opnieuw in." });
+      return res.status(401).json({ message: "Wachtwoord fout" });
+    }
+
+    // Waarschuwingen hebben geen ON DELETE CASCADE op gebruiker of rapport.
+    await connection.execute(
+      `DELETE w FROM warnings w
+       JOIN reports r ON r.id = w.report_id
+       JOIN flashcard_sets s ON s.id = r.set_id
+       WHERE w.user_id = ? OR r.reporter_id = ? OR s.owner_id = ?`,
+      [id, id, id]
+    );
+    await connection.execute(
       "DELETE FROM flashcards WHERE set_id IN (SELECT id FROM flashcard_sets WHERE owner_id = ?)",
-      [req.user.id]
+      [id]
     );
-    await db.query(
-      "DELETE FROM flashcard_sets WHERE owner_id = ?",
-      [req.user.id]
-    );
-    await db.query(
-      "DELETE FROM favorite_searches WHERE user_id = ?",
-      [req.user.id]
-    );
-    await db.query(
-      "DELETE FROM set_likes WHERE user_id = ?",
-      [req.user.id]
-    );
-    await db.query(
-      "DELETE FROM users WHERE id = ?",
-      [req.user.id]
-    );
+    await connection.execute("DELETE FROM flashcard_sets WHERE owner_id = ?", [id]);
+    await connection.execute("DELETE FROM favorite_searches WHERE user_id = ?", [id]);
+    await connection.execute("DELETE FROM set_likes WHERE user_id = ?", [id]);
+    const [result] = await connection.execute("DELETE FROM users WHERE id = ?", [id]);
+    if (result.affectedRows !== 1) throw new Error("Account niet verwijderd");
 
-    // Alles bevestigen
-    await db.query("COMMIT");
-
-    // Succesbericht
+    await connection.commit();
+    active = false;
+    reusable = true;
     res.json({ message: "Account verwijderd" });
-
-  } catch (err) {
-    // Alles ongedaan maken bij fout
-    await db.query("ROLLBACK");
-
-    // Foutmelding
-    res.status(500).json({
-      message: "Verwijderen mislukt"
-    });
+  } catch {
+    if (active) {
+      try {
+        await connection.rollback();
+        reusable = true;
+      } catch {
+        // De transactiestatus is onbekend. Sluit deze verbinding in finally.
+      }
+    }
+    res.status(500).json({ message: "Verwijderen mislukt" });
+  } finally {
+    if (reusable) connection.release();
+    else connection.destroy();
   }
 });
 

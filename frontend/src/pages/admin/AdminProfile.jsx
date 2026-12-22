@@ -1,5 +1,7 @@
+import { apiFetch, apiError } from "../../utils/apiFetch";
 import React, { useEffect, useState } from "react";
 import AdminSideNav from "../../components/AdminSideNav";
+import { passwordHint, validateNewPassword } from "../../../../shared/passwordPolicy.mjs";
 
 import "../../styles/pages/admin/AdminProfile.css";
 
@@ -37,14 +39,13 @@ export default function AdminProfile() {
         }
 
         // API call om profielgegevens op te halen
-        const res = await fetch("http://localhost:3000/api/admin/profile", {
+        const res = await apiFetch("/api/admin/profile", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
 
-        // Als response niet OK is → error gooien
-        if (!res.ok) throw new Error();
+        if (!res.ok) return setError(apiError(res));
 
         // Profieldata opslaan in state
         setAdmin(await res.json());
@@ -68,6 +69,12 @@ export default function AdminProfile() {
     // Oude melding resetten
     setMessage(null);
 
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      setMessage(passwordError);
+      return;
+    }
+
     // Controleren of nieuwe wachtwoorden overeenkomen
     if (newPassword !== confirmPassword) {
       setMessage("Nieuwe wachtwoorden komen niet overeen");
@@ -79,7 +86,7 @@ export default function AdminProfile() {
       const token = localStorage.getItem("token");
 
       // API call om wachtwoord te wijzigen
-      const res = await fetch("http://localhost:3000/api/change-password", {
+      const res = await apiFetch("/api/change-password", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -97,20 +104,16 @@ export default function AdminProfile() {
 
       // Als server fout retourneert → melding tonen
       if (!res.ok) {
-        setMessage(data.message);
+        setMessage(data.message || apiError(res));
         return;
       }
 
-      // Succesmelding
-      setMessage("Wachtwoord succesvol gewijzigd");
-
-      // Inputvelden resetten
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-
-      // Formulier sluiten
-      setShowPasswordForm(false);
+      // Alle oude sessies zijn ingetrokken. Laat een latere login in een ander tabblad intact.
+      if (localStorage.getItem("token") === token) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.location.replace("/login");
+      }
     } catch {
       // Foutmelding bij exception
       setMessage("Fout bij wijzigen van wachtwoord");
@@ -180,9 +183,11 @@ export default function AdminProfile() {
                   <input
                     type="password"
                     placeholder="Nieuw wachtwoord"
+                    aria-describedby="new-password-hint"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                   />
+                  <small id="new-password-hint">{passwordHint}</small>
                   <input
                     type="password"
                     placeholder="Nieuw wachtwoord bevestigen"

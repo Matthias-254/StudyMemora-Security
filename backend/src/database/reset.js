@@ -8,21 +8,11 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import mysql from 'mysql2/promise';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import { assertLocalDevelopment, connectForScripts } from './connection.js';
+import { databaseConfig } from '../config/database.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const dbConfig = {
-    host: process.env.DB_HOST || 'localhost',
-    port: process.env.DB_PORT || 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASS || '',
-    multipleStatements: true
-};
 
 async function resetDatabase() {
     let connection;
@@ -32,13 +22,11 @@ async function resetDatabase() {
         
         // Connect to MariaDB
         console.log('Connecting to MariaDB...');
-        connection = await mysql.createConnection(dbConfig);
+        connection = await connectForScripts();
         console.log('✓ Connected to MariaDB\n');
 
         // Drop database
-        const dbName = process.env.DB_NAME || 'studymemora';
-        console.log(`Dropping database "${dbName}"...`);
-        await connection.query(`DROP DATABASE IF EXISTS ${dbName}`);
+        await connection.query('DROP DATABASE IF EXISTS ??', [databaseConfig.database]);
         console.log('✓ Database dropped\n');
 
         // Run migrations
@@ -74,17 +62,8 @@ async function resetDatabase() {
         console.log('═'.repeat(50));
         console.log('✅ Database reset complete!');
         console.log('═'.repeat(50));
-        console.log('\n📧 Test accounts:');
-        console.log('   admin@studymemora.be (Admin)');
-        console.log('   jan@ehb.be (Student - EHB)');
-        console.log('   lisa@kuleuven.be (Student - KU Leuven)');
-        console.log('   mohammed@ugent.be (Student - UGent)');
-        console.log('   sophie@vub.be (Student - VUB)');
-        console.log('   thomas@uantwerpen.be (Student - UAntwerpen)');
-        console.log('\n🔑 Wachtwoord voor alle accounts: password123\n');
-
-    } catch (error) {
-        console.error('✗ Database reset failed:', error.message);
+    } catch {
+        console.error('Databasereset mislukt. Controleer DB_HOST, DB_PORT, DB_USER, DB_PASS en DB_NAME.');
         process.exit(1);
     } finally {
         if (connection) {
@@ -93,5 +72,6 @@ async function resetDatabase() {
     }
 }
 
-resetDatabase();
+assertLocalDevelopment();
+await resetDatabase();
 

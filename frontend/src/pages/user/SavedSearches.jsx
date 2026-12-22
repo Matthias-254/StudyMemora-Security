@@ -1,10 +1,11 @@
+import { apiFetch } from "../../utils/apiFetch";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiTrash2, FiHome, FiBook, FiCalendar, FiBookOpen, FiSearch, FiStar } from "react-icons/fi";
 import UserSideNav from "../../components/UserSideNav.jsx";
 import "../../styles/pages/user/SavedSearches.css";
 
-const API_URL = "http://localhost:3000/api/saved-searches";
+const API_URL = "/api/saved-searches";
 
 export default function SavedSearches() {
   const navigate = useNavigate();
@@ -22,7 +23,7 @@ export default function SavedSearches() {
   async function fetchSavedSearches() {
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch(API_URL, {
+      const response = await apiFetch(API_URL, {
         headers: {
           Authorization: `Bearer ${token}`, // Auth token meesturen richting backend
         },
@@ -48,7 +49,7 @@ export default function SavedSearches() {
 
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch(`${API_URL}/${id}`, {
+      const response = await apiFetch(`${API_URL}/${id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,

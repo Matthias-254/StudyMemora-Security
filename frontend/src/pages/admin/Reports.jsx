@@ -1,3 +1,4 @@
+import { apiFetch, readApiJson } from "../../utils/apiFetch";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSideNav from "../../components/AdminSideNav";
@@ -6,6 +7,7 @@ import "../../styles/pages/admin/Reports.css";
 
 export default function AdminReports() {
 
+  const [error, setError] = useState("");
   const [reports, setReports] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [tab, setTab] = useState("reports");
@@ -18,36 +20,34 @@ export default function AdminReports() {
   useEffect(() => {
 
     // API call om gerapporteerde flashcard sets op te halen
-    fetch("http://localhost:3000/api/admin/reports", {
+    apiFetch("/api/admin/reports", {
       headers: {
         // Token meegeven zodat backend weet dat dit een admin request is
         Authorization: `Bearer ${token}`,
       },
     })
       // Response naar JSON omzetten
-      .then((res) => res.json())
+      .then(readApiJson)
       // Data opslaan in state
       .then((data) => setReports(data))
-      // Errors loggen
-      .catch(console.error);
+      .catch(err => setError(err.message));
   }, [token]);
 
   // ===== CONTACTBERICHTEN OPHALEN =====
   useEffect(() => {
 
     // API call om contactberichten op te halen
-    fetch("http://localhost:3000/api/admin/contact", {
+    apiFetch("/api/admin/contact", {
       headers: {
         // Token meegeven voor auth
         Authorization: `Bearer ${token}`,
       },
     })
       // Response naar JSON
-      .then((res) => res.json())
+      .then(readApiJson)
       // Data opslaan in state
       .then((data) => setContacts(data))
-      // Errors loggen
-      .catch(console.error);
+      .catch(err => setError(err.message));
   }, [token]);
 
   // Boolean: zitten we in de reports tab?
@@ -63,6 +63,7 @@ export default function AdminReports() {
       <AdminSideNav />
 
       <main className="admin-content">
+        {error && <p role="alert">{error}</p>}
         <header className="reports-header">
 
           {/* Korte uitleg bovenaan */}

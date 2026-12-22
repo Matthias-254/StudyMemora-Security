@@ -3,12 +3,13 @@ import { useState } from "react";
 
 // Hook om te navigeren tussen pagina’s
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../../utils/apiFetch";
 
 // CSS voor deze pagina
 import "../../styles/pages/user/AIGenerateSet.css";
 
 // Basis URL voor AI API
-const API_BASE = "http://localhost:3000/api/ai";
+const API_BASE = "/api/ai";
 
 // Component voor AI flashcards genereren
 export default function AIGenerateSet() {
@@ -41,6 +42,9 @@ export default function AIGenerateSet() {
   // Start het AI-generatieproces
   const handleGenerate = async () => {
     if (!file || loading) return; // Stop als geen bestand of al bezig
+    const token = localStorage.getItem("token");
+    if (!token) return navigate("/login", { replace: true });
+    const headers = { Authorization: `Bearer ${token}` };
 
     setLoading(true);   // Laadstatus aan
     setError("");       // Oude fouten wissen
@@ -52,8 +56,9 @@ export default function AIGenerateSet() {
       formData.append("pdf", file); // PDF toevoegen
 
       // Stap 1: PDF → tekst
-      const pdfRes = await fetch(`${API_BASE}/pdf-to-text`, {
+      const pdfRes = await apiFetch(`${API_BASE}/pdf-to-text`, {
         method: "POST",
+        headers,
         body: formData,
       });
 
@@ -63,12 +68,13 @@ export default function AIGenerateSet() {
       const { text } = await pdfRes.json();
 
       // Stap 2: tekst → flashcards (AI)
-      const aiRes = await fetch(`${API_BASE}/generate-flashcards`, {
+      const aiRes = await apiFetch(`${API_BASE}/generate-flashcards`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
 
+      if (aiRes.status === 504) throw new Error("Genereren duurde te lang. Probeer opnieuw.");
       if (!aiRes.ok) throw new Error("AI generatie mislukt");
 
       // Flashcards uit AI response halen

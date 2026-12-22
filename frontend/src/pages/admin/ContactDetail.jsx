@@ -1,3 +1,4 @@
+import { apiFetch, apiError, readApiJson } from "../../utils/apiFetch";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSideNav from "../../components/AdminSideNav";
@@ -32,20 +33,12 @@ export default function ContactDetail() {
     setLoading(true);
 
     // API call om het contactbericht op te halen
-    fetch(`http://localhost:3000/api/admin/contact/${id}`, {
+    apiFetch(`/api/admin/contact/${id}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     })
-      .then(async (res) => {
-        // Als de response niet ok is → fout ophalen en throwen
-        if (!res.ok) {
-          const text = await res.text();
-          throw new Error(text || `HTTP ${res.status}`);
-        }
-        // JSON data teruggeven
-        return res.json();
-      })
+      .then(readApiJson)
       // Data opslaan in state
       .then((json) => setData(json))
       // Foutmelding opslaan
@@ -129,8 +122,8 @@ export default function ContactDetail() {
                 <button
                   className="btn neutral"
                   onClick={async () => {
-                    await fetch(
-                      `http://localhost:3000/api/admin/contact/${id}/unread`,
+                    const res = await apiFetch(
+                      `/api/admin/contact/${id}/unread`,
                       {
                         method: "PATCH",
                         headers: {
@@ -138,6 +131,7 @@ export default function ContactDetail() {
                         },
                       }
                     );
+                    if (!res.ok) return setError(apiError(res));
                     // Terug naar overzicht
                     navigate("/admin/reports");
                   }}
@@ -153,8 +147,8 @@ export default function ContactDetail() {
                     // Bevestiging vragen
                     if (!confirm("Zeker verwijderen?")) return;
 
-                    await fetch(
-                      `http://localhost:3000/api/admin/contact/${id}`,
+                    const res = await apiFetch(
+                      `/api/admin/contact/${id}`,
                       {
                         method: "DELETE",
                         headers: {
@@ -162,6 +156,7 @@ export default function ContactDetail() {
                         },
                       }
                     );
+                    if (!res.ok) return setError(apiError(res));
                     // Terug naar overzicht
                     navigate("/admin/reports");
                   }}

@@ -1,6 +1,7 @@
+import { adminMutation } from "../services/adminAudit.js";
 import express from "express";
 import db from "../config/db.js";
-import { authenticateJWT, requireAdmin } from "../routes/auth.js"; // middleware voor JWT & admin check
+import { authenticateJWT, requireAdmin } from "../middleware/auth.js"; // middleware voor JWT & admin check
 
 const router = express.Router();
 
@@ -27,7 +28,6 @@ router.get("/admin/reports", authenticateJWT, requireAdmin, async (req, res) => 
 
     res.json(rows);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch reports" });
   }
 });
@@ -62,7 +62,6 @@ router.get("/admin/reports/:id", authenticateJWT, requireAdmin, async (req, res)
 
     res.json(rows[0]);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch report detail" });
   }
 });
@@ -96,7 +95,6 @@ router.get("/admin/reports/:id/flashcards", authenticateJWT, requireAdmin, async
 
     res.json(cards);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch flashcards" });
   }
 });
@@ -106,23 +104,22 @@ router.get("/admin/reports/:id/flashcards", authenticateJWT, requireAdmin, async
  * -> Wordt 'dismissed', geen waarschuwing en set blijft staan
  */
 router.patch("/admin/reports/:id/close", authenticateJWT, requireAdmin, async (req, res) => {
-  const { id } = req.params;
-
   try {
-    const [result] = await db.query(`
-      UPDATE reports
-      SET status = 'dismissed',
-          handled_at = NOW()
-      WHERE id = ?
-    `, [id]);
+    return await adminMutation(req, res, async (tx, id) => {
+      const [result] = await tx.execute(`
+        UPDATE reports
+        SET status = 'dismissed',
+            handled_at = NOW()
+        WHERE id = ?
+      `, [id]);
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: "Melding niet gevonden" });
-    }
+      if (result.affectedRows === 0) {
+        return { status: 404, body: { error: "Melding niet gevonden" } };
+      }
 
-    res.json({ ok: true });
+      return { action: 'report.close', body: { ok: true } };
+    });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to close report" });
   }
 });
@@ -132,20 +129,19 @@ router.patch("/admin/reports/:id/close", authenticateJWT, requireAdmin, async (r
  * -> Set wordt soft gedeleted, report wordt resolved
  */
 router.patch("/admin/reports/:id/delete-set", authenticateJWT, requireAdmin, async (req, res) => {
-  const { id } = req.params;
-
   try {
-    const [rows] = await db.query(`SELECT set_id FROM reports WHERE id = ?`, [id]);
-    if (rows.length === 0) return res.status(404).json({ error: "Melding niet gevonden" });
+    return await adminMutation(req, res, async (tx, id) => {
+      const [rows] = await tx.execute(`SELECT set_id FROM reports WHERE id = ? FOR UPDATE`, [id]);
+      if (rows.length === 0) return { status: 404, body: { error: "Melding niet gevonden" } };
 
-    const setId = rows[0].set_id;
+      const setId = rows[0].set_id;
 
-    await db.query(`UPDATE flashcard_sets SET is_deleted = 1 WHERE id = ?`, [setId]);
-    await db.query(`UPDATE reports SET status = 'resolved', handled_at = NOW() WHERE id = ?`, [id]);
+      await tx.execute(`UPDATE flashcard_sets SET is_deleted = 1 WHERE id = ?`, [setId]);
+      await tx.execute(`UPDATE reports SET status = 'resolved', handled_at = NOW() WHERE id = ?`, [id]);
 
-    res.json({ ok: true });
+      return { action: 'report.delete_set', relatedId: setId, body: { ok: true } };
+    });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to delete set" });
   }
 });
@@ -155,36 +151,36 @@ router.patch("/admin/reports/:id/delete-set", authenticateJWT, requireAdmin, asy
  * -> i.p.v. naar de reporter
  */
 router.post("/admin/reports/:id/warn", authenticateJWT, requireAdmin, async (req, res) => {
-  const { id } = req.params;
-  const { message } = req.body;
+  const { message } = req.body ?? {};
 
-  if (!message || !message.trim()) {
+  if (typeof message !== "string" || !message.trim()) {
     return res.status(400).json({ error: "Message is required" });
   }
 
   try {
-    // 1. Haal set_id uit report
-    const [reportRows] = await db.query(`SELECT set_id FROM reports WHERE id = ?`, [id]);
-    if (reportRows.length === 0) return res.status(404).json({ error: "Melding niet gevonden" });
+    return await adminMutation(req, res, async (tx, id) => {
+      // 1. Haal set_id uit report
+      const [reportRows] = await tx.execute(`SELECT set_id FROM reports WHERE id = ? FOR UPDATE`, [id]);
+      if (reportRows.length === 0) return { status: 404, body: { error: "Melding niet gevonden" } };
 
-    // 2. Haal user_id van maker van de set
-    const [setRows] = await db.query(`SELECT owner_id FROM flashcard_sets WHERE id = ?`, [reportRows[0].set_id]);
-    if (setRows.length === 0) return res.status(404).json({ error: "Set niet gevonden" });
+      // 2. Haal user_id van maker van de set
+      const [setRows] = await tx.execute(`SELECT owner_id FROM flashcard_sets WHERE id = ? FOR UPDATE`, [reportRows[0].set_id]);
+      if (setRows.length === 0) return { status: 404, body: { error: "Set niet gevonden" } };
 
-    const userId = setRows[0].owner_id;
+      const userId = setRows[0].owner_id;
 
-    // 3. Warning opslaan
-    await db.query(`
-      INSERT INTO warnings (report_id, user_id, message)
-      VALUES (?, ?, ?)
-    `, [id, userId, message]);
+      // 3. Warning opslaan
+      await tx.execute(`
+        INSERT INTO warnings (report_id, user_id, message)
+        VALUES (?, ?, ?)
+      `, [id, userId, message]);
 
-    // 4. Update status
-    await db.query(`UPDATE reports SET status = 'in_review' WHERE id = ?`, [id]);
+      // 4. Update status
+      await tx.execute(`UPDATE reports SET status = 'in_review' WHERE id = ?`, [id]);
 
-    res.json({ ok: true });
+      return { action: 'report.warn', relatedId: userId, body: { ok: true } };
+    });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to send warning" });
   }
 });
@@ -226,7 +222,6 @@ router.post("/reports", authenticateJWT, async (req, res) => {
 
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Rapporteren mislukt" });
   }
 });
@@ -250,7 +245,6 @@ router.get("/user/warnings", authenticateJWT, async (req, res) => {
 
     res.json(rows);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: "Failed to fetch warnings" });
   }
 });

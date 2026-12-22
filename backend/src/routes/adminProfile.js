@@ -5,7 +5,7 @@ import express from "express";
 import db from "../config/db.js";
 
 // Middleware voor login + admin check
-import { authenticateJWT, requireAdmin } from "../routes/auth.js";
+import { authenticateJWT, requireAdmin } from "../middleware/auth.js";
 
 // Nieuwe Express router
 const router = express.Router();
@@ -38,8 +38,6 @@ router.get(
 
     } catch (error) {
       // Logt serverfout
-      console.error("Dashboard error:", error);
-
       // Stuurt foutmelding
       res.status(500).json({ message: "Server error" });
     }
@@ -75,8 +73,6 @@ router.get(
 
     } catch (error) {
       // Logt serverfout
-      console.error("Profile error:", error);
-
       // Stuurt foutmelding
       res.status(500).json({ message: "Server error" });
     }

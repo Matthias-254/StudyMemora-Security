@@ -1,3 +1,4 @@
+import { apiFetch, apiError, readApiJson } from "../../utils/apiFetch";
 import { useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import AdminSideNav from "../../components/AdminSideNav";
@@ -43,17 +44,12 @@ export default function ReportsDetail() {
     setLoading(true);
 
     // API call om melding details op te halen
-    fetch(`http://localhost:3000/api/admin/reports/${id}`, {
+    apiFetch(`/api/admin/reports/${id}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     })
-      .then(async (res) => {
-        // Als response niet OK is, fouttekst ophalen en error gooien
-        if (!res.ok) throw new Error(await res.text());
-        // Anders JSON teruggeven
-        return res.json();
-      })
+      .then(readApiJson)
       // Report data in state zetten
       .then(setReport)
       // Fout opslaan in state
@@ -73,17 +69,12 @@ export default function ReportsDetail() {
     setFlashcardsError(null);
 
     // API call om flashcards van de set op te halen
-    fetch(`http://localhost:3000/api/admin/reports/${id}/flashcards`, {
+    apiFetch(`/api/admin/reports/${id}/flashcards`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     })
-      .then(async (res) => {
-        // Bij fout: fouttekst ophalen en error gooien
-        if (!res.ok) throw new Error(await res.text());
-        // JSON teruggeven
-        return res.json();
-      })
+      .then(readApiJson)
       // Flashcards opslaan
       .then(setFlashcards)
       // Fout opslaan
@@ -96,13 +87,14 @@ export default function ReportsDetail() {
 
   // Melding sluiten (melding was niet terecht)
   const closeReport = async () => {
-    await fetch(`http://localhost:3000/api/admin/reports/${id}/close`, {
+    const res = await apiFetch(`/api/admin/reports/${id}/close`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
+    if (!res.ok) return setError(apiError(res));
     // Terug naar overzicht
     navigate("/admin/reports");
   };
@@ -111,20 +103,21 @@ export default function ReportsDetail() {
 
   // Volledige flashcard set verwijderen
   const deleteSet = async () => {
-    await fetch(`http://localhost:3000/api/admin/reports/${id}/delete-set`, {
+    const res = await apiFetch(`/api/admin/reports/${id}/delete-set`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
+    if (!res.ok) return setError(apiError(res));
     // Terug naar overzicht
     navigate("/admin/reports");
   };
 
   // Waarschuwing sturen naar de gebruiker (met warningText als message)
   const sendWarning = async () => {
-    await fetch(`http://localhost:3000/api/admin/reports/${id}/warn`, {
+    const res = await apiFetch(`/api/admin/reports/${id}/warn`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -134,6 +127,7 @@ export default function ReportsDetail() {
       body: JSON.stringify({ message: warningText }),
     });
 
+    if (!res.ok) return setError(apiError(res));
     // Tekstveld leegmaken
     setWarningText("");
 

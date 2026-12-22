@@ -1,48 +1,16 @@
 import express from 'express';          // Express = webserver + router voor HTTP endpoints
 import bcrypt from 'bcrypt';            // Bcrypt = veilig wachtwoorden hashen voor opslag
 import jwt from 'jsonwebtoken';         // JWT = token genereren om sessies te beheren zonder cookies
+import { JWT_SECRET, JWT_EXPIRES_IN_SECONDS } from '../config/jwt.js';
 import db from '../config/db.js';       // Database connectie (MariaDB via pool)
+import { isDevelopmentAccount } from '../database/productionAccounts.js';
+import { loginRateLimit } from '../middleware/loginRateLimit.js';
+import { validateNewPassword } from '../../../shared/passwordPolicy.mjs';
 
 const router = express.Router();        // Router object om API endpoints te groeperen
 
-// ===========================================
-// Middleware — JWT verificatie + rolcheck
-// ===========================================
-
-export const authenticateJWT = (req, res, next) => {
-    const authHeader = req.headers.authorization;
-    // JWT wordt normaal meegestuurd in "Authorization: Bearer <token>"
-
-    if (!authHeader) return res.status(401).json({ error: "No token" });
-    // Geen token betekent niet ingelogd → 401
-
-    const token = authHeader.split(" ")[1];
-    // "Bearer token" → we nemen enkel de tweede waarde
-
-    jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_change_me', (err, decoded) => {
-        // Controleert geldigheid + decodeert payload
-
-        if (err) return res.status(403).json({ error: "Invalid token" });
-        // Token bestaat maar is ongeldig of verlopen → 403
-
-        // Normalisatie zodat backend altijd werkt met `id` ongeacht naam in payload
-        req.user = {
-            id: decoded.userId || decoded.id,
-            email: decoded.email,
-            role: decoded.role
-        };
-
-        next(); // Toegang tot volgende handler
-    });
-};
-
-export const requireAdmin = (req, res, next) => {
-    // Controleert of ingelogde gebruiker adminrechten heeft
-    if (req.user.role !== "admin") {
-        return res.status(403).json({ error: "Admins only" });
-    }
-    next(); // Admin krijgt toegang
-};
+// Behoud bestaande imports. De verificatie en rolcontrole staan in de middleware.
+export { authenticateJWT, requireAdmin } from '../middleware/auth.js';
 
 // ===========================================
 // POST /api/auth/register   (registreren)
@@ -50,11 +18,21 @@ export const requireAdmin = (req, res, next) => {
 router.post('/register', async (req, res) => {
     try {
         // Data vanuit registratieformulier
-        const { firstName, lastName, email, username, school, opleiding, password } = req.body;
+        const { firstName, lastName, email, username, school, opleiding, password } = req.body ?? {};
 
         // Validatie — verplichte velden
-        if (!firstName || !lastName || !email || !username || !password) {
+        if (![firstName, lastName, email, username].every(value => typeof value === 'string' && value.trim()) ||
+            [school, opleiding].some(value => value != null && typeof value !== 'string')) {
             return res.status(400).json({ error: 'Vul alle verplichte velden in.' });
+        }
+
+        const passwordError = validateNewPassword(password);
+        if (passwordError) {
+            return res.status(400).json({ error: passwordError });
+        }
+
+        if (isDevelopmentAccount(email)) {
+            return res.status(409).json({ error: 'Dit e-mailadres is al in gebruik.' });
         }
 
         // Check of email al bestaat
@@ -97,16 +75,16 @@ router.post('/register', async (req, res) => {
 
         // Nieuwe gebruiker opslaan
         const [result] = await db.query(
-            `INSERT INTO users (name, email, password_hash, role, school_id, study_program) 
-             VALUES (?, ?, ?, 'student', ?, ?)`,
+            `INSERT INTO users (name, email, password_hash, role, school_id, study_program, session_version)
+             VALUES (?, ?, ?, 'student', ?, ?, 1)`,
             [fullName, email.trim(), passwordHash, schoolId, opleiding?.trim() || null]
         );
 
         // Token genereren zodat gebruiker automatisch ingelogd is na registratie
         const token = jwt.sign(
-            { userId: result.insertId, email: email.trim(), role: 'student' },
-            process.env.JWT_SECRET || 'fallback_secret_change_me',
-            { expiresIn: process.env.JWT_EXPIRES_IN || '7d' } // Token 7 dagen geldig
+            { userId: result.insertId, email: email.trim(), role: 'student', sessionVersion: 1 },
+            JWT_SECRET,
+            { expiresIn: JWT_EXPIRES_IN_SECONDS } // Centraal ingestelde geldigheidsduur
         );
 
         // Response richting frontend
@@ -121,8 +99,8 @@ router.post('/register', async (req, res) => {
             }
         });
 
-    } catch (error) {
-        console.error('Register error:', error);
+    } catch {
+        // securityEvents registreert de status en verzoek-ID zonder SQL of invoer.
         res.status(500).json({ error: 'Er is iets misgegaan. Probeer opnieuw.' });
         // Server/database fout → 500
     }
@@ -131,37 +109,37 @@ router.post('/register', async (req, res) => {
 // ===========================================
 // POST /api/auth/login   (inloggen)
 // ===========================================
-router.post('/login', async (req, res) => {
+router.post('/login', loginRateLimit, async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body ?? {};
 
         // Basic validatie
-        if (!email || !password) {
+        if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
             return res.status(400).json({ error: 'Vul e-mail en wachtwoord in.' });
         }
 
         // Gebruiker ophalen
         const [users] = await db.query(
-            'SELECT id, name, email, password_hash, role, is_blocked FROM users WHERE email = ?',
+            'SELECT id, name, email, password_hash, role, is_blocked, session_version FROM users WHERE email = ?',
             [email.trim()]
         );
 
         // Als email niet bestaat → zelfde foutmelding voor security
-        if (users.length === 0) {
+        if (users.length === 0 || isDevelopmentAccount(users[0].email, users[0].password_hash)) {
             return res.status(401).json({ error: 'Ongeldige inloggegevens.' });
         }
 
         const user = users[0];
 
-        // Check op geblokkeerd account
-        if (user.is_blocked) {
-            return res.status(403).json({ error: 'Dit account is geblokkeerd.' });
-        }
-
         // Wachtwoord vergelijken met hashed password
         const isValidPassword = await bcrypt.compare(password, user.password_hash);
         if (!isValidPassword) {
             return res.status(401).json({ error: 'Ongeldige inloggegevens.' });
+        }
+
+        // Toon een blokkering pas nadat het wachtwoord is gecontroleerd.
+        if (user.is_blocked) {
+            return res.status(403).json({ error: 'Dit account is geblokkeerd.' });
         }
 
         // Opslaan timestamp laatste login → handig voor admin monitoring
@@ -173,9 +151,10 @@ router.post('/login', async (req, res) => {
                 userId: user.id,
                 email: user.email,
                 role: user.role,
+                sessionVersion: user.session_version,
             },
-            process.env.JWT_SECRET || 'fallback_secret_change_me',
-            { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+            JWT_SECRET,
+            { expiresIn: JWT_EXPIRES_IN_SECONDS }
         );
 
         // Response voor frontend
@@ -189,8 +168,7 @@ router.post('/login', async (req, res) => {
             }
         });
 
-    } catch (error) {
-        console.error('Login error:', error);
+    } catch {
         res.status(500).json({ error: 'Er is iets misgegaan. Probeer opnieuw.' });
     }
 });

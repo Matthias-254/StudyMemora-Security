@@ -1,7 +1,17 @@
+import { apiFetch, apiError, readApiJson } from "../../utils/apiFetch";
 import React, { useEffect, useState } from "react";
 import AdminSideNav from "../../components/AdminSideNav";
 
 import "../../styles/pages/admin/Users.css";
+
+// Alleen een succesvolle response als gebruikerslijst verwerken.
+async function fetchUsers() {
+  const token = localStorage.getItem("token");
+  const response = await apiFetch("/api/users", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  return readApiJson(response);
+}
 
 export default function Users() {
 
@@ -21,44 +31,9 @@ export default function Users() {
 
   const [statusFilter, setStatusFilter] = useState("Alle");
 
-  // ===== USERS OPHALEN UIT BACKEND =====
-  const fetchUsers = async () => {
-    try {
-      // Token ophalen uit localStorage
-      const token = localStorage.getItem("token");
-
-      // Als er geen token is → foutmelding
-      if (!token) {
-        setError("Niet ingelogd");
-        return;
-      }
-
-      // API call om gebruikers op te halen
-      const response = await fetch("http://localhost:3000/api/users", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      // Als response niet OK is → error
-      if (!response.ok) {
-        throw new Error("Kon gebruikers niet ophalen");
-      }
-
-      // JSON response uitlezen
-      const data = await response.json();
-
-      // Gebruikers opslaan in state
-      setUsers(data);
-    } catch (err) {
-      console.error(err);
-      setError("Fout bij laden van gebruikers");
-    }
-  };
-
   // Gebruikers ophalen bij laden van de pagina
   useEffect(() => {
-    fetchUsers();
+    fetchUsers().then(setUsers).catch(err => setError(err.message));
   }, []);
 
   // ===== BLOKKEREN / DEBLOKKEREN VAN GEBRUIKER =====
@@ -68,8 +43,8 @@ export default function Users() {
       const token = localStorage.getItem("token");
 
       // API call om status te wijzigen
-      const response = await fetch(
-        `http://localhost:3000/api/users/${userId}/status`,
+      const response = await apiFetch(
+        `/api/users/${userId}/status`,
         {
           method: "PATCH",
           headers: {
@@ -80,11 +55,11 @@ export default function Users() {
 
       // Als het mislukt → error
       if (!response.ok) {
-        throw new Error("Status wijzigen mislukt");
+        return setError(apiError(response));
       }
 
       // Gebruikers opnieuw ophalen om de lijst te verversen
-      await fetchUsers();
+      setUsers(await fetchUsers());
 
       // Geselecteerde gebruiker sluiten
       setSelectedUser(null);

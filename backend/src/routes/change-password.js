@@ -8,7 +8,8 @@ import bcrypt from "bcrypt";
 import db from "../config/db.js";
 
 // Middleware om gebruiker te authenticeren
-import auth from "../middleware/auth.js";
+import auth, { rejectBearer } from "../middleware/auth.js";
+import { validateNewPassword } from "../../../shared/passwordPolicy.mjs";
 
 // Nieuwe Express router
 const router = express.Router();
@@ -20,26 +21,26 @@ router.put("/", auth, async (req, res) => {
     const userId = req.user.id;
 
     // Haalt wachtwoorden uit request body
-    const { currentPassword, newPassword, confirmPassword } = req.body;
+    const { currentPassword, newPassword, confirmPassword } = req.body ?? {};
 
     // Controleert of alle velden ingevuld zijn
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    if (typeof currentPassword !== "string" || !currentPassword ||
+        typeof confirmPassword !== "string" || !confirmPassword) {
       return res.status(400).json({
         message: "Alle velden zijn verplicht"
       });
+    }
+
+    // De nieuwe eisen gelden niet voor het huidige wachtwoord.
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      return res.status(400).json({ message: passwordError });
     }
 
     // Controleert of nieuw wachtwoord overeenkomt met bevestiging
     if (newPassword !== confirmPassword) {
       return res.status(400).json({
         message: "Nieuwe wachtwoorden komen niet overeen"
-      });
-    }
-
-    // Controleert minimale lengte van nieuw wachtwoord
-    if (newPassword.length < 8) {
-      return res.status(400).json({
-        message: "Wachtwoord moet minstens 8 tekens bevatten"
       });
     }
 
@@ -72,21 +73,20 @@ router.put("/", auth, async (req, res) => {
     // Hasht het nieuwe wachtwoord
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update het wachtwoord in de database
-    await db.query(
-      "UPDATE users SET password_hash = ? WHERE id = ?",
-      [hashedPassword, userId]
+    // Wijzig wachtwoord en sessieversie atomair. Weiger een intussen ingetrokken sessie.
+    const [result] = await db.query(
+      `UPDATE users SET password_hash = ?, session_version = session_version + 1
+       WHERE id = ? AND session_version = ? AND is_blocked = 0`,
+      [hashedPassword, userId, req.sessionVersion]
     );
+    if (result.affectedRows !== 1) return rejectBearer(req, res, { message: "Log opnieuw in." });
 
     // Succesbericht
     res.json({
       message: "Wachtwoord succesvol gewijzigd"
     });
 
-  } catch (error) {
-    // Logt serverfout
-    console.error("Change password error:", error);
-
+  } catch {
     // Stuurt foutmelding
     res.status(500).json({
       message: "Server error"
