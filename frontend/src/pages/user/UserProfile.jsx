@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import UserSideNav from "../../components/UserSideNav";
 import "../../styles/pages/user/UserProfile.css";
 
-const API_BASE = "http://localhost:3000";
 
 export default function UserProfile() {
   const navigate = useNavigate();
@@ -19,7 +18,7 @@ export default function UserProfile() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    apiFetch(`${API_BASE}/api/users/me`, {
+    apiFetch(`/api/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(readApiJson)
@@ -34,7 +33,7 @@ export default function UserProfile() {
     const token = localStorage.getItem("token");
     setDeleteError("");
 
-    const res = await apiFetch(`${API_BASE}/api/users/me`, {
+    const res = await apiFetch(`/api/users/me`, {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",

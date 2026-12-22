@@ -33,7 +33,7 @@ export default function ContactDetail() {
     setLoading(true);
 
     // API call om het contactbericht op te halen
-    apiFetch(`http://localhost:3000/api/admin/contact/${id}`, {
+    apiFetch(`/api/admin/contact/${id}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -123,7 +123,7 @@ export default function ContactDetail() {
                   className="btn neutral"
                   onClick={async () => {
                     const res = await apiFetch(
-                      `http://localhost:3000/api/admin/contact/${id}/unread`,
+                      `/api/admin/contact/${id}/unread`,
                       {
                         method: "PATCH",
                         headers: {
@@ -148,7 +148,7 @@ export default function ContactDetail() {
                     if (!confirm("Zeker verwijderen?")) return;
 
                     const res = await apiFetch(
-                      `http://localhost:3000/api/admin/contact/${id}`,
+                      `/api/admin/contact/${id}`,
                       {
                         method: "DELETE",
                         headers: {

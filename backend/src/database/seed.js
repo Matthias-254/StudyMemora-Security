@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { connectForScripts } from './connection.js';
+import { assertLocalDevelopment, connectForScripts } from './connection.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,5 +48,6 @@ async function seedDatabase() {
     }
 }
 
-seedDatabase();
+assertLocalDevelopment();
+await seedDatabase();
 

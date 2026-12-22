@@ -5,7 +5,6 @@ import { FiFileText, FiEdit2, FiHeart } from "react-icons/fi";
 import UserSideNav from "../../components/UserSideNav";
 import "../../styles/pages/user/UserDashboard.css";
 
-const API_BASE = "http://localhost:3000";
 
 export default function UserDashboard() {
   const navigate = useNavigate();
@@ -39,7 +38,7 @@ export default function UserDashboard() {
     const token = localStorage.getItem("token");
     if (!token) return;
 
-    apiFetch(`${API_BASE}/api/user/warnings`, {
+    apiFetch(`/api/user/warnings`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -57,7 +56,7 @@ export default function UserDashboard() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    apiFetch(`${API_BASE}/api/users/me`, {
+    apiFetch(`/api/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(readApiJson)
@@ -73,7 +72,7 @@ export default function UserDashboard() {
   async function fetchStats() {
     const token = localStorage.getItem("token");
 
-    const res = await apiFetch(`${API_BASE}/api/users/dashboard/stats`, {
+    const res = await apiFetch(`/api/users/dashboard/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     });
 
@@ -91,7 +90,7 @@ export default function UserDashboard() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    apiFetch(`${API_BASE}/api/users/dashboard/favorites`, {
+    apiFetch(`/api/users/dashboard/favorites`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(readApiJson)
@@ -160,7 +159,7 @@ export default function UserDashboard() {
     }
 
     try {
-      const res = await apiFetch(`${API_BASE}/api/community/sets/${setId}/like`, {
+      const res = await apiFetch(`/api/community/sets/${setId}/like`, {
         method: wasLiked ? "DELETE" : "POST",
         headers: { Authorization: `Bearer ${token}` },
       });

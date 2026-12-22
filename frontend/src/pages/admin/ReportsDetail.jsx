@@ -44,7 +44,7 @@ export default function ReportsDetail() {
     setLoading(true);
 
     // API call om melding details op te halen
-    apiFetch(`http://localhost:3000/api/admin/reports/${id}`, {
+    apiFetch(`/api/admin/reports/${id}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -69,7 +69,7 @@ export default function ReportsDetail() {
     setFlashcardsError(null);
 
     // API call om flashcards van de set op te halen
-    apiFetch(`http://localhost:3000/api/admin/reports/${id}/flashcards`, {
+    apiFetch(`/api/admin/reports/${id}/flashcards`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -87,7 +87,7 @@ export default function ReportsDetail() {
 
   // Melding sluiten (melding was niet terecht)
   const closeReport = async () => {
-    const res = await apiFetch(`http://localhost:3000/api/admin/reports/${id}/close`, {
+    const res = await apiFetch(`/api/admin/reports/${id}/close`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -103,7 +103,7 @@ export default function ReportsDetail() {
 
   // Volledige flashcard set verwijderen
   const deleteSet = async () => {
-    const res = await apiFetch(`http://localhost:3000/api/admin/reports/${id}/delete-set`, {
+    const res = await apiFetch(`/api/admin/reports/${id}/delete-set`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -117,7 +117,7 @@ export default function ReportsDetail() {
 
   // Waarschuwing sturen naar de gebruiker (met warningText als message)
   const sendWarning = async () => {
-    const res = await apiFetch(`http://localhost:3000/api/admin/reports/${id}/warn`, {
+    const res = await apiFetch(`/api/admin/reports/${id}/warn`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

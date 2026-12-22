@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';            // Bcrypt = veilig wachtwoorden hashen v
 import jwt from 'jsonwebtoken';         // JWT = token genereren om sessies te beheren zonder cookies
 import { JWT_SECRET, JWT_EXPIRES_IN_SECONDS } from '../config/jwt.js';
 import db from '../config/db.js';       // Database connectie (MariaDB via pool)
+import { isDevelopmentAccount } from '../database/productionAccounts.js';
 import { loginRateLimit } from '../middleware/loginRateLimit.js';
 import { validateNewPassword } from '../../../shared/passwordPolicy.mjs';
 
@@ -28,6 +29,10 @@ router.post('/register', async (req, res) => {
         const passwordError = validateNewPassword(password);
         if (passwordError) {
             return res.status(400).json({ error: passwordError });
+        }
+
+        if (isDevelopmentAccount(email)) {
+            return res.status(409).json({ error: 'Dit e-mailadres is al in gebruik.' });
         }
 
         // Check of email al bestaat
@@ -120,7 +125,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
         );
 
         // Als email niet bestaat → zelfde foutmelding voor security
-        if (users.length === 0) {
+        if (users.length === 0 || isDevelopmentAccount(users[0].email, users[0].password_hash)) {
             return res.status(401).json({ error: 'Ongeldige inloggegevens.' });
         }
 

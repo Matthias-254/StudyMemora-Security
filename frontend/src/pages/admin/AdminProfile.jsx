@@ -39,7 +39,7 @@ export default function AdminProfile() {
         }
 
         // API call om profielgegevens op te halen
-        const res = await apiFetch("http://localhost:3000/api/admin/profile", {
+        const res = await apiFetch("/api/admin/profile", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -86,7 +86,7 @@ export default function AdminProfile() {
       const token = localStorage.getItem("token");
 
       // API call om wachtwoord te wijzigen
-      const res = await apiFetch("http://localhost:3000/api/change-password", {
+      const res = await apiFetch("/api/change-password", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

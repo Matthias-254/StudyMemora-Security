@@ -49,7 +49,7 @@ export default function Flashcard() {
 
       // API call om set + cards op te halen
       const res = await apiFetch(
-        `http://localhost:3000/api/flashcard-sets/${setId}`,
+        `/api/flashcard-sets/${setId}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -146,7 +146,7 @@ export default function Flashcard() {
         (reportMessage.trim() ? ` - ${reportMessage.trim()}` : "");
 
       // POST request naar reports endpoint
-      const res = await apiFetch("http://localhost:3000/api/reports", {
+      const res = await apiFetch("/api/reports", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -20,7 +20,7 @@ export default function AdminDashboard() {
     const token = localStorage.getItem("token");
 
     // API call om dashboard data op te halen
-    apiFetch("http://localhost:3000/api/admin/dashboard", {
+    apiFetch("/api/admin/dashboard", {
       headers: {
         // Authorization header met Bearer token
         Authorization: `Bearer ${token}`,

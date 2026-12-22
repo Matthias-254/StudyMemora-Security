@@ -61,7 +61,7 @@ export default function MySets() {
       const token = localStorage.getItem("token");
 
       const response = await apiFetch(
-        "http://localhost:3000/api/flashcard-sets/my",
+        "/api/flashcard-sets/my",
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -91,7 +91,7 @@ export default function MySets() {
     const token = localStorage.getItem("token");
 
     const res = await apiFetch(
-      `http://localhost:3000/api/flashcard-sets/${setId}/visibility`,
+      `/api/flashcard-sets/${setId}/visibility`,
       {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
@@ -109,7 +109,7 @@ export default function MySets() {
     const token = localStorage.getItem("token");
 
     const res = await apiFetch(
-      `http://localhost:3000/api/flashcard-sets/${setId}`,
+      `/api/flashcard-sets/${setId}`,
       {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
@@ -129,7 +129,7 @@ export default function MySets() {
       const token = localStorage.getItem("token");
 
       const res = await apiFetch(
-        `http://localhost:3000/api/flashcard-sets/${setId}`,
+        `/api/flashcard-sets/${setId}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }

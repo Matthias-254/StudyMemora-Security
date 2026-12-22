@@ -4,6 +4,12 @@ node_modules/
 # Vite build folder
 dist/
 
+# Lokale TLS-bestanden
+*.pem
+*.key
+*.pfx
+*.p12
+
 # Environment files
 .env
 .env.*

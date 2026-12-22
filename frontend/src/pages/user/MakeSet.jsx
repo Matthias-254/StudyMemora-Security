@@ -9,8 +9,8 @@ import { useNavigate, useLocation } from "react-router-dom";
 import "../../styles/pages/user/MakeSet.css";
 
 // API endpoints
-const API_URL = "http://localhost:3000/api/flashcard-sets";
-const SCHOOLS_URL = "http://localhost:3000/api/flashcard-sets/schools";
+const API_URL = "/api/flashcard-sets";
+const SCHOOLS_URL = "/api/flashcard-sets/schools";
 
 // Component om een set aan te maken
 export default function MakeSet() {

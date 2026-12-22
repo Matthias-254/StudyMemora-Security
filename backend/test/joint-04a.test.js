@@ -64,6 +64,11 @@ test('JOINT-04A een admin trekt bij beide statuswijzigingen oude sessies in', as
     t.mock.method(fixture.pool, 'execute', async (sql, params) =>
         params[0] === 1 ? [[account]] : read(sql, params));
     t.mock.method(fixture.pool, 'query', async (sql, params) => {
+        if (sql.includes("role = 'admin'")) return [[fixture.accounts[1]]];
+        if (sql.includes('INSERT INTO admin_audit')) {
+            assert.deepEqual(params, [2, account.is_blocked ? 'account.block' : 'account.unblock', 'user', 1, null]);
+            return [{ affectedRows: 1 }];
+        }
         if (sql.includes('SELECT is_blocked')) return [[account]];
         assert.match(sql, /SET is_blocked = \?, session_version = session_version \+ 1 WHERE id = \?/);
         assert.equal(params[1], 1);

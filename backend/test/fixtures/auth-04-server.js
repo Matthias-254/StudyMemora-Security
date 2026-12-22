@@ -19,6 +19,7 @@ export async function startAuth04Server({ password, port = 0, duration = '1h' })
         async getConnection() {
             return {
                 async beginTransaction() {},
+                async commit() {},
                 execute: pool.query.bind(pool),
                 async rollback() {},
                 release() {},

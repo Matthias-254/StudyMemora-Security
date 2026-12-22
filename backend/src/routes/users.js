@@ -1,3 +1,5 @@
+import { isDevelopmentAccount } from "../database/productionAccounts.js";
+import { adminMutation } from "../services/adminAudit.js";
 // Express framework
 import express from 'express';
 
@@ -68,34 +70,35 @@ router.patch('/:id/status', authenticateJWT, requireAdmin, async (req, res) => {
   }
 
   try {
-    // Haalt huidige blokstatus op
-    const [rows] = await db.query(
-      'SELECT is_blocked FROM users WHERE id = ?',
-      [userId]
-    );
+    return await adminMutation(req, res, async (tx, userId) => {
+      // Haalt huidige blokstatus op
+      const [rows] = await tx.execute(
+        'SELECT is_blocked FROM users WHERE id = ? FOR UPDATE',
+        [userId]
+      );
 
-    // Controleert of gebruiker bestaat
-    if (rows.length === 0) {
-      return res.status(404).json({
-        message: 'Gebruiker niet gevonden.'
-      });
-    }
+      // Controleert of gebruiker bestaat
+      if (rows.length === 0) {
+        return { status: 404, body: {
+          message: 'Gebruiker niet gevonden.'
+        } };
+      }
 
-    // Wisselt blokstatus (0 ↔ 1)
-    const newValue = rows[0].is_blocked ? 0 : 1;
+      // Wisselt blokstatus (0 ↔ 1)
+      const newValue = rows[0].is_blocked ? 0 : 1;
 
-    // Update blokstatus in database
-    await db.query(
-      'UPDATE users SET is_blocked = ?, session_version = session_version + 1 WHERE id = ?',
-      [newValue, userId]
-    );
+      // Update blokstatus in database
+      await tx.execute(
+        'UPDATE users SET is_blocked = ?, session_version = session_version + 1 WHERE id = ?',
+        [newValue, userId]
+      );
 
-    // Stuurt nieuwe status terug
-    res.json({
-      id: userId,
-      status: newValue ? 'Geblokkeerd' : 'Actief'
+      // Stuurt nieuwe status terug
+      return { action: newValue ? 'account.block' : 'account.unblock', body: {
+        id: userId,
+        status: newValue ? 'Geblokkeerd' : 'Actief'
+      } };
     });
-
   } catch (err) {
     // Stuurt foutmelding
     res.status(500).json({
@@ -186,6 +189,10 @@ router.put("/me", authenticateJWT, async (req, res) => {
     return res.status(401).json({
       message: "Wachtwoord incorrect"
     });
+  }
+
+  if (isDevelopmentAccount(email)) {
+    return res.status(409).json({ message: "Dit e-mailadres is al in gebruik." });
   }
 
   // Standaard geen school

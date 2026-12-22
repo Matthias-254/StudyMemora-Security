@@ -30,8 +30,17 @@ async function initDatabase() {
     const migrationsDir = path.join(__dirname, "migrations");
 
     // Bestaande installaties mogen het oorspronkelijke schema niet opnieuw uitvoeren.
-    const migrationFiles = process.argv.includes("--sessions-only")
-      ? ["002_session_version.sql"]
+    const options = new Map([
+      ["--sessions-only", "002_session_version.sql"],
+      ["--visibility-only", "003_private_visibility.sql"],
+      ["--audit-only", "004_admin_audit.sql"],
+    ]);
+    const args = process.argv.slice(2);
+    if (args.length > 1 || (args.length && !options.has(args[0]))) {
+      throw new Error("Onbekende migratie.");
+    }
+    const migrationFiles = args.length
+      ? [options.get(args[0])]
       : fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
 
     console.log("Running migrations...");
@@ -48,4 +57,4 @@ async function initDatabase() {
   }
 }
 
-initDatabase();
+await initDatabase();

@@ -5,7 +5,7 @@ import { FiTrash2, FiHome, FiBook, FiCalendar, FiBookOpen, FiSearch, FiStar } fr
 import UserSideNav from "../../components/UserSideNav.jsx";
 import "../../styles/pages/user/SavedSearches.css";
 
-const API_URL = "http://localhost:3000/api/saved-searches";
+const API_URL = "/api/saved-searches";
 
 export default function SavedSearches() {
   const navigate = useNavigate();

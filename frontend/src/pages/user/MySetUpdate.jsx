@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "../../styles/pages/user/MySetUpdate.css";
 
-const API_URL = "http://localhost:3000/api/flashcard-sets";
-const SCHOOLS_URL = "http://localhost:3000/api/flashcard-sets/schools";
+const API_URL = "/api/flashcard-sets";
+const SCHOOLS_URL = "/api/flashcard-sets/schools";
 
 export default function MySetUpdate() {
   const navigate = useNavigate();

@@ -7,7 +7,7 @@ import "../../styles/pages/admin/Users.css";
 // Alleen een succesvolle response als gebruikerslijst verwerken.
 async function fetchUsers() {
   const token = localStorage.getItem("token");
-  const response = await apiFetch("http://localhost:3000/api/users", {
+  const response = await apiFetch("/api/users", {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   return readApiJson(response);
@@ -44,7 +44,7 @@ export default function Users() {
 
       // API call om status te wijzigen
       const response = await apiFetch(
-        `http://localhost:3000/api/users/${userId}/status`,
+        `/api/users/${userId}/status`,
         {
           method: "PATCH",
           headers: {

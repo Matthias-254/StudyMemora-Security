@@ -43,7 +43,7 @@ export default function FlashcardSetDetail() {
 
       // API call om set info op te halen
       const res = await apiFetch(
-        `http://localhost:3000/api/flashcard-sets/${setId}`,
+        `/api/flashcard-sets/${setId}`,
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         }
@@ -86,7 +86,7 @@ export default function FlashcardSetDetail() {
     try {
       // Like request naar community endpoint
       const res = await apiFetch(
-        `http://localhost:3000/api/community/sets/${setId}/like`,
+        `/api/community/sets/${setId}/like`,
         {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },

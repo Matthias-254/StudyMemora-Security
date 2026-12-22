@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import UserSideNav from "../../components/UserSideNav";
 import "../../styles/pages/user/UpdateProfile.css";
 
-const API_BASE = "http://localhost:3000";
 
 export default function UpdateProfile() {
   const navigate = useNavigate();
@@ -37,7 +36,7 @@ export default function UpdateProfile() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    apiFetch(`${API_BASE}/api/users/me`, {
+    apiFetch(`/api/users/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(readApiJson)
@@ -64,7 +63,7 @@ export default function UpdateProfile() {
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    apiFetch(`${API_BASE}/api/users/profile-options`, {
+    apiFetch(`/api/users/profile-options`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(readApiJson)
@@ -90,7 +89,7 @@ export default function UpdateProfile() {
 
     const token = localStorage.getItem("token");
 
-    const res = await apiFetch(`${API_BASE}/api/users/me`, {
+    const res = await apiFetch(`/api/users/me`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json", // JSON body

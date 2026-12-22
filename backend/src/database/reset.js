@@ -8,7 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { connectForScripts } from './connection.js';
+import { assertLocalDevelopment, connectForScripts } from './connection.js';
 import { databaseConfig } from '../config/database.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -72,5 +72,6 @@ async function resetDatabase() {
     }
 }
 
-resetDatabase();
+assertLocalDevelopment();
+await resetDatabase();
 

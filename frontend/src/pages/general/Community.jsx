@@ -12,8 +12,8 @@ import Footer from "../../components/Footer.jsx";
 import UserSideNav from "../../components/UserSideNav.jsx";
 
 // API endpoints
-const API_URL = "http://localhost:3000/api/community/sets";
-const SAVED_SEARCHES_URL = "http://localhost:3000/api/saved-searches";
+const API_URL = "/api/community/sets";
+const SAVED_SEARCHES_URL = "/api/saved-searches";
 
 export default function Community() {
 
@@ -44,7 +44,7 @@ export default function Community() {
   useEffect(() => {
     async function fetchSchools() {
       try {
-        const res = await fetch("http://localhost:3000/api/community/schools");
+        const res = await fetch("/api/community/schools");
         if (!res.ok) throw new Error("Kon scholen niet laden");
         const data = await res.json();
         setSchools(data);
@@ -150,7 +150,7 @@ export default function Community() {
       const token = localStorage.getItem("token");
 
       // Detail info van flashcard set ophalen
-      const res = await apiFetch(`http://localhost:3000/api/flashcard-sets/${setId}`, {
+      const res = await apiFetch(`/api/flashcard-sets/${setId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 

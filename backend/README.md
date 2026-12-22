@@ -122,7 +122,7 @@ De module `src/config/env.js` laadt uitsluitend `backend/.env` via een pad ten o
 | `DB_PASS` | Verplicht geheim. Geen leeg wachtwoord, uitsluitend witruimte, regeleinde of NUL-teken. Geldige spaties blijven behouden. |
 | `DB_NAME` | Verplicht. 1–64 letters uit het Latijnse basisalfabet, cijfers, underscores of koppeltekens. De bestaande SQL-bestanden kiezen `studymemora`. De beheerscripts weigeren daarom een ander doel vóór het verbinden. |
 | `DB_HOST` | Geldig IP-adres of hostnaam. Standaard `127.0.0.1`. |
-| `DB_PORT` en `PORT` | Decimale gehele getallen 1–65535 zonder voorloopnul. Standaard respectievelijk 3306 en 3000. Bij een andere HTTP-poort moeten de lokale frontend-URL's ook kloppen. |
+| `DB_PORT` en `PORT` | Decimale gehele getallen 1–65535 zonder voorloopnul. Standaard 3306 voor MariaDB en 3000 voor lokale HTTP of 443 voor productie-HTTPS. De lokale Vite-proxy gebruikt poort 3000. |
 | `JWT_SECRET` | Verplicht voor de backend. Minimaal 32 UTF-8-bytes. Gebruik een willekeurige waarde uit een veilige generator, bijvoorbeeld 32 willekeurige bytes als 64 hextekens. Lengte alleen bewijst geen willekeur. De databasescripts hebben geen JWT-sleutel nodig. |
 | `JWT_EXPIRES_IN` | Standaard één uur. Een kortere duur is mogelijk volgens AUTH-02. |
 | `NODE_ENV` | Optionele omgevingsnaam voor Node en Express. Gebruik lokaal bijvoorbeeld `development`. |
@@ -193,6 +193,8 @@ Controleer `DB_NAME` en de geselecteerde database. Initialiseer alleen een nieuw
 ---
 
 ## Testgegevens en reset
+
+Seed en reset vereisen expliciet `NODE_ENV=development` of `NODE_ENV=test` én een lokale database op loopback. Stel dit alleen in voor een gecontroleerde wegwerpomgeving. Controleer het databasevolume vooraf. Een lokale tunnel kan naar een andere omgeving wijzen. Gebruik aparte accounts en laat het productieaccount geen schema's aanmaken of verwijderen.
 
 Gebruik de fictieve accounts uit `src/database/seeds/` alleen in een wegwerpomgeving. De voorbeeldaccounts en hashes zijn openbaar in de repository. Hergebruik ze nergens anders.
 
@@ -298,6 +300,19 @@ Beide POST-routes vereisen een geldige Bearer-sessie vóór de eigen limiter en 
 2. Geef de backend een eigen databaseaccount met rechten voor de benodigde bewerkingen. Houd beheer- en migratierechten apart.
 3. Stel `NODE_ENV` in op `production` en beperk CORS tot het eigen frontenddomein. Neem lokale omgevingsbestanden nooit op in een image of frontendbuild.
 
+### Productiestart en eerste beheerder
+
+- Gebruik een aparte, lege productiedatabase en een eigen migratieaccount. Kopieer geen ontwikkeldata. Behoud het seedbestand als alleen-lezen referentie voor de startcontrole en voer het nooit uit in productie. Bij een bekende demo-identiteit of seedhash, een onleesbare referentie of een databasefout stopt de backend. Controleer bij wijzigingen ook het verwachte aantal seedaccounts in `productionAccounts.js`.
+- Laat de aangewezen beheerder zich via HTTPS met een uniek wachtwoord registreren. Verifieer de identiteit en het exacte account-ID buiten de applicatie. Laat een bevoegde DBA in een gecontroleerde transactie uitsluitend dat account tot admin promoveren en `session_version` verhogen. Controleer dat precies één rij wijzigt, leg de goedkeuring vast en laat de beheerder opnieuw inloggen. Er is geen openbare route om zichzelf beheerder te maken.
+- Bouw vanuit de hoofdmap met `npm.cmd --prefix frontend run build`. Start daarna `node backend/app.js` met `NODE_ENV=production`. De server levert `frontend/dist` en `/api` op dezelfde HTTPS-origin. Gebruik een geldig certificaat voor de host. Stel `TLS_CERT_FILE` en `TLS_KEY_FILE` in op absolute paden buiten het project met beperkte leesrechten. Stel `PUBLIC_ORIGIN` in op de exacte HTTPS-origin zonder afsluitende slash, inclusief een eventuele afwijkende poort uit `PORT`.
+- `TLS_BIND_ADDRESS` is standaard `127.0.0.1`. Alleen een expliciet gekozen IP-adres kan dat veranderen. `HTTP_PORT` is standaard 80. De afzonderlijke HTTP-listener verwijst gewone GET/HEAD-navigatie met 308 door zonder querystring en weigert API-verzoeken, POST en authenticatieheaders. Gebruik direct HTTPS voor alle clients. HSTS geldt een jaar inclusief subdomeinen. Controleer die vooraf. TLS eindigt bij Node, proxyheaders worden niet vertrouwd. De lokale HTTP-servers voor ontwikkeling en preview zijn geen productieomgeving.
+
+### Bestaande database na JOINT-04B
+
+Maak vooraf een privéback-up en verifieer het herstel op een kopie. Voer vanuit de hoofdmap achtereenvolgens `node backend/src/database/init.js --visibility-only` en `node backend/src/database/init.js --audit-only` uit. Stop bij fouten. Controleer dat bestaande zichtbaarheid behouden blijft en dat `admin_audit` en alle betrokken tabellen InnoDB gebruiken. Start de bijgewerkte backend daarna opnieuw.
+
+Migratie 003 maakt sets zonder expliciete keuze privé. Migratie 004 voegt het beheerauditlog toe. Geef de runtime via tabelrechten uitsluitend INSERT op `admin_audit`. Vermijd overkoepelende schrijfrechten. Geef alleen bevoegde auditors leesrechten en leg bewaartermijn, onafhankelijke archivering en controle vast. Het log bevat geslaagde acties met beheerders-ID, type, object-ID, tijd en resultaat. Bij `report.warn` is `related_id` de ontvanger, bij `report.delete_set` de set. De bestaande beveiligingsmonitoring blijft foutresponses verwerken.
+
 ### Veelgebruikte hosting platforms:
 - **Railway** - Eenvoudig, gratis tier beschikbaar
 - **Render** - Gratis tier (slaapt na 15 min inactiviteit)
@@ -401,7 +416,7 @@ Stop de backend, maak een gecontroleerde back-up van de juiste database en contr
 node .\backend\src\database\init.js --sessions-only
 ```
 
-Controleer exitcode 0 en de kolom met `SHOW COLUMNS FROM studymemora.users LIKE 'session_version';`. Verwacht een unsigned integer met NOT NULL en standaardwaarde 1. Start daarna de bijgewerkte backend. Gebruik voor deze upgrade geen reset, seed of volledige initialisatie. De afzonderlijke migratie 002 bewaart gebruikers en bestaande versies bij herhaling. Een nieuwe installatie voert 001 en 002 in volgorde uit.
+Controleer exitcode 0 en de kolom met `SHOW COLUMNS FROM studymemora.users LIKE 'session_version';`. Verwacht een unsigned integer met NOT NULL en standaardwaarde 1. Start daarna de bijgewerkte backend. Gebruik voor deze upgrade geen reset, seed of volledige initialisatie. De afzonderlijke migratie 002 bewaart gebruikers en bestaande versies bij herhaling. Een nieuwe installatie voert 001 tot en met 004 in volgorde uit.
 
 Oude tokens zonder versie vervallen. Log opnieuw in. Een wachtwoordwijziging en elke wijziging van de blokstatus verhogen de versie in dezelfde SQL-update. Deblokkeren herstelt oude sessies dus niet. Accountverwijdering vergrendelt de eigen gebruikersrij en gebruikt één verbinding voor de volledige transactie.
 

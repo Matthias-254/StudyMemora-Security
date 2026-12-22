@@ -17,9 +17,9 @@ function headers(development) {
   // React Fast Refresh injects an inline script in development.
   // Limit script sources in the built preview without enabling inline scripts.
   const policy = development
-    ? [...commonPolicy, "connect-src 'self' http://localhost:3000 ws://localhost:5173"]
+    ? [...commonPolicy, "connect-src 'self' ws://localhost:5173"]
     : [...commonPolicy, "default-src 'self'", "script-src 'self'",
-        "connect-src 'self' http://localhost:3000"]
+        "connect-src 'self'"]
 
   return {
     'Content-Security-Policy': policy.join('; '),
@@ -29,8 +29,11 @@ function headers(development) {
   }
 }
 
+// Alleen voor de lokale Vite-server. Productie gebruikt dezelfde origin voor UI en API.
+const proxy = { '/api': 'http://127.0.0.1:3000' }
+
 export default defineConfig({
   plugins: [react()],
-  server: { headers: headers(true) },
-  preview: { headers: headers(false) },
+  server: { proxy, headers: headers(true) },
+  preview: { proxy, headers: headers(false) },
 })

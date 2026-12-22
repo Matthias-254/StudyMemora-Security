@@ -9,7 +9,7 @@ import { apiFetch } from "../../utils/apiFetch";
 import "../../styles/pages/user/AIGenerateSet.css";
 
 // Basis URL voor AI API
-const API_BASE = "http://localhost:3000/api/ai";
+const API_BASE = "/api/ai";
 
 // Component voor AI flashcards genereren
 export default function AIGenerateSet() {

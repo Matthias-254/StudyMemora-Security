@@ -20,7 +20,7 @@ export default function AdminReports() {
   useEffect(() => {
 
     // API call om gerapporteerde flashcard sets op te halen
-    apiFetch("http://localhost:3000/api/admin/reports", {
+    apiFetch("/api/admin/reports", {
       headers: {
         // Token meegeven zodat backend weet dat dit een admin request is
         Authorization: `Bearer ${token}`,
@@ -37,7 +37,7 @@ export default function AdminReports() {
   useEffect(() => {
 
     // API call om contactberichten op te halen
-    apiFetch("http://localhost:3000/api/admin/contact", {
+    apiFetch("/api/admin/contact", {
       headers: {
         // Token meegeven voor auth
         Authorization: `Bearer ${token}`,
